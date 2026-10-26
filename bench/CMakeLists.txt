@@ -1,0 +1,6 @@
+add_executable(particles_bench
+    smoke_bench.cpp)
+target_link_libraries(particles_bench PRIVATE
+    particles::particles
+    benchmark::benchmark)
+particles_set_warnings(particles_bench)
