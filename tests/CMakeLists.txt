@@ -1,6 +1,7 @@
 include(GoogleTest)
 
 add_executable(particles_tests
+    initial_state_test.cpp
     particle_test.cpp
     smoke_test.cpp)
 target_link_libraries(particles_tests PRIVATE
