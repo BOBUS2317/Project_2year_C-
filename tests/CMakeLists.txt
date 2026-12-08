@@ -1,6 +1,7 @@
 include(GoogleTest)
 
 add_executable(particles_tests
+    aligned_memory_test.cpp
     initial_state_test.cpp
     particle_test.cpp
     smoke_test.cpp)
