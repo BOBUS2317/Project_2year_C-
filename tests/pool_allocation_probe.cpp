@@ -1,5 +1,6 @@
 // Отдельный процесс: перехват new не затрагивает GoogleTest.
 #include <particles/pool_allocator.hpp>
+#include <particles/arena_allocator.hpp>
 #include <particles/particle.hpp>
 #include <cstdlib>
 #include <cstdio>
@@ -64,7 +65,25 @@ int main() {
         auto d = pool.try_acquire();
         if (!d) return 3;
     }
+    const auto pool_allocations = allocations;
+    allocations = 0;
+    particles::Arena arena{256};
+    particles::ArenaAllocator<int> allocator{arena};
+    const auto arena_setup = allocations;
+    allocations = 0;
+    for (int i = 0; i < 10000; ++i) {
+        auto* data = allocator.allocate(3);
+        for (std::size_t j = 0; j < 3; ++j) {
+            std::construct_at(data + j, i);
+        }
+        std::destroy_n(data, 3);
+        allocator.deallocate(data, 3);
+        if (!arena.try_reset()) return 4;
+    }
     measuring = false;
-    std::printf("Setup allocations: %zu; acquire/release allocations: %zu\n", setup, allocations);
-    return setup > 0 && allocations == 0 && pool.available() == 3 ? 0 : 1;
+    std::printf("Pool setup: %zu; acquire/release allocations: %zu\n", setup, pool_allocations);
+    std::printf("Arena setup: %zu; allocate/deallocate/reset allocations: %zu\n",
+                arena_setup, allocations);
+    return setup > 0 && pool_allocations == 0 && pool.available() == 3
+        && arena_setup > 0 && allocations == 0 ? 0 : 1;
 }
