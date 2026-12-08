@@ -1,6 +1,7 @@
 // Отдельный процесс: перехват new не затрагивает GoogleTest.
 #include <particles/pool_allocator.hpp>
 #include <particles/arena_allocator.hpp>
+#include <particles/particle_vector.hpp>
 #include <particles/particle.hpp>
 #include <cstdlib>
 #include <cstdio>
@@ -80,10 +81,25 @@ int main() {
         allocator.deallocate(data, 3);
         if (!arena.try_reset()) return 4;
     }
+    const auto arena_allocations = allocations;
+    allocations = 0;
+    particles::Arena vector_arena{8192};
+    particles::ParticleVector<int, particles::ArenaAllocator<int>> values{
+        particles::ArenaAllocator<int>{vector_arena}};
+    values.reserve(64);
+    const auto vector_setup = allocations;
+    allocations = 0;
+    for (int cycle = 0; cycle < 10000; ++cycle) {
+        values.clear();
+        for (int i = 0; i < 64; ++i) { values.push_back(i); }
+    }
     measuring = false;
     std::printf("Pool setup: %zu; acquire/release allocations: %zu\n", setup, pool_allocations);
     std::printf("Arena setup: %zu; allocate/deallocate/reset allocations: %zu\n",
-                arena_setup, allocations);
+                arena_setup, arena_allocations);
+    std::printf("Reserved vector setup: %zu; clear/push_back allocations: %zu\n",
+                vector_setup, allocations);
     return setup > 0 && pool_allocations == 0 && pool.available() == 3
-        && arena_setup > 0 && allocations == 0 ? 0 : 1;
+        && arena_setup > 0 && arena_allocations == 0
+        && vector_setup > 0 && allocations == 0 && values.size() == 64 ? 0 : 1;
 }

@@ -5,6 +5,7 @@ add_executable(particles_tests
     arena_allocator_test.cpp
     initial_state_test.cpp
     particle_test.cpp
+    particle_vector_test.cpp
     pool_allocator_test.cpp
     smoke_test.cpp)
 target_link_libraries(particles_tests PRIVATE
@@ -21,4 +22,4 @@ gtest_discover_tests(particles_tests DISCOVERY_MODE PRE_TEST)
 add_executable(particles_pool_allocation_probe pool_allocation_probe.cpp)
 target_link_libraries(particles_pool_allocation_probe PRIVATE particles::particles)
 particles_set_warnings(particles_pool_allocation_probe)
-add_test(NAME Allocators.NoAllocationsAfterSetup COMMAND particles_pool_allocation_probe)
+add_test(NAME Memory.NoAllocationsAfterSetup COMMAND particles_pool_allocation_probe)
