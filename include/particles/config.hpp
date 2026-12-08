@@ -2,10 +2,16 @@
 
 #include <particles/particle.hpp>
 
+#include <cstddef>
+
 namespace particles {
 
 inline constexpr int kVersionMajor = 0;
 inline constexpr int kVersionMinor = 1;
+
+inline constexpr std::size_t kParticleLanes = 8;
+inline constexpr std::size_t kSimdAlignment = 32;
+inline constexpr std::size_t kBlockAlignment = 64;
 
 // Параметры эмиттера: время в секундах, скорость в единицах расстояния/секунду.
 struct EmitterConfig {

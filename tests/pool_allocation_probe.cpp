@@ -4,6 +4,7 @@
 #include <particles/particle_vector.hpp>
 #include <particles/intrusive_list.hpp>
 #include <particles/educational/smart_ptr.hpp>
+#include <particles/particle_block.hpp>
 #include <array>
 #include <particles/particle.hpp>
 #include <cstdlib>
@@ -150,6 +151,23 @@ int main() {
     } catch (const std::bad_alloc&) {
         allocation_failed = true;
     }
+    allocations = 0;
+    std::array<particles::ParticleBlock, 2> layouts{
+        particles::make_particle_block(), particles::make_particle_block(3)};
+    const particles::Particle state{{1.0f, 2.0f, 3.0f}, {4.0f, 5.0f, 6.0f},
+                                    7.0f, {0.1f, 0.2f, 0.3f, 1.0f}};
+    for (int cycle = 0; cycle < 10000; ++cycle) {
+        for (std::size_t lane = 0; lane < particles::kParticleLanes; ++lane) {
+            particles::store_particle(layouts[0], lane, state);
+            if (particles::load_particle(layouts[0], lane).lifetime != state.lifetime) return 8;
+        }
+        particles::set_alive_mask(layouts[0], 255);
+        particles::set_alive_mask(layouts[1], 255);
+        if (layouts[1].alive_mask != 7) return 9;
+        particles::set_alive_mask(layouts[0], 0);
+        particles::set_alive_mask(layouts[1], 0);
+    }
+    const auto block_allocations = allocations;
     measuring = false;
     std::printf("Pool setup: %zu; acquire/release allocations: %zu\n", setup, pool_allocations);
     std::printf("Arena setup: %zu; allocate/deallocate/reset allocations: %zu\n",
@@ -161,10 +179,13 @@ int main() {
                 shared_setup, shared_cycle_allocations);
     std::printf("Control block frees after weak reset: %zu; failed-control cleanup calls: %d\n",
                 control_frees, calls);
+    std::printf("ParticleBlock size: %zu; align: %zu; data/mask allocations: %zu\n",
+                sizeof(particles::ParticleBlock), alignof(particles::ParticleBlock), block_allocations);
     return setup > 0 && pool_allocations == 0 && pool.available() == 3
         && arena_setup > 0 && arena_allocations == 0
         && vector_setup > 0 && vector_allocations == 0 && values.size() == 64
         && list_allocations == 0 && active.empty() && available.empty()
         && shared_setup == 1 && shared_cycle_allocations == 0
-        && control_frees == 1 && allocation_failed && calls == 1 ? 0 : 1;
+        && control_frees == 1 && allocation_failed && calls == 1
+        && block_allocations == 0 ? 0 : 1;
 }
