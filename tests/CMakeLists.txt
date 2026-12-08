@@ -4,6 +4,7 @@ add_executable(particles_tests
     aligned_memory_test.cpp
     arena_allocator_test.cpp
     initial_state_test.cpp
+    intrusive_list_test.cpp
     particle_test.cpp
     particle_vector_test.cpp
     pool_allocator_test.cpp
