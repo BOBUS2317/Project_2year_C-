@@ -3,6 +3,7 @@
 #include <particles/arena_allocator.hpp>
 #include <particles/particle_vector.hpp>
 #include <particles/intrusive_list.hpp>
+#include <particles/educational/smart_ptr.hpp>
 #include <array>
 #include <particles/particle.hpp>
 #include <cstdlib>
@@ -17,11 +18,14 @@
 namespace {
 bool measuring = false;
 std::size_t allocations = 0;
+std::size_t deallocations = 0;
+bool fail_next_allocation = false;
 struct ProbeBlock {
     particles::IntrusiveHook active;
     particles::IntrusiveHook available;
 };
 void free_aligned(void* p) noexcept {
+    if (measuring && p != nullptr) ++deallocations;
 #ifdef _MSC_VER
     _aligned_free(p);
 #else
@@ -31,13 +35,18 @@ void free_aligned(void* p) noexcept {
 }
 void* operator new(std::size_t bytes) {
     if (measuring) ++allocations;
+    if (std::exchange(fail_next_allocation, false)) throw std::bad_alloc{};
     if (void* p = std::malloc(bytes == 0 ? 1 : bytes)) return p;
     throw std::bad_alloc{};
 }
-void operator delete(void* p) noexcept { std::free(p); }
-void operator delete(void* p, std::size_t) noexcept { std::free(p); }
+void operator delete(void* p) noexcept {
+    if (measuring && p != nullptr) ++deallocations;
+    std::free(p);
+}
+void operator delete(void* p, std::size_t) noexcept { ::operator delete(p); }
 void* operator new(std::size_t bytes, std::align_val_t align) {
     if (measuring) ++allocations;
+    if (std::exchange(fail_next_allocation, false)) throw std::bad_alloc{};
     const auto a = static_cast<std::size_t>(align);
     if (bytes > std::numeric_limits<std::size_t>::max() - (a - 1)) {
         throw std::bad_alloc{};
@@ -111,15 +120,51 @@ int main() {
         for (auto it = active.begin(); it != active.end();) { it = active.erase(it); }
         available.clear();
     }
+    const auto list_allocations = allocations;
+    allocations = 0;
+    namespace edu = particles::educational;
+    auto shared = edu::make_shared<int>(17);
+    const auto shared_setup = allocations;
+    allocations = 0;
+    edu::WeakPtr<int> observer{shared};
+    for (int cycle = 0; cycle < 10000; ++cycle) {
+        auto copy = shared;
+        auto locked = observer.lock();
+        if (!locked || *locked != 17 || copy.use_count() != 3) return 6;
+    }
+    const auto shared_cycle_allocations = allocations;
+    deallocations = 0;
+    shared.reset();
+    if (!observer.expired() || deallocations != 0) return 7;
+    observer.reset();
+    const auto control_frees = deallocations;
+    int calls = 0;
+    auto* raw = new int{7};
+    fail_next_allocation = true;
+    bool allocation_failed = false;
+    try {
+        edu::SharedPtr<int> failed{raw, [&calls](int* pointer) noexcept {
+            ++calls;
+            delete pointer;
+        }};
+    } catch (const std::bad_alloc&) {
+        allocation_failed = true;
+    }
     measuring = false;
     std::printf("Pool setup: %zu; acquire/release allocations: %zu\n", setup, pool_allocations);
     std::printf("Arena setup: %zu; allocate/deallocate/reset allocations: %zu\n",
                 arena_setup, arena_allocations);
     std::printf("Reserved vector setup: %zu; clear/push_back allocations: %zu\n",
                 vector_setup, vector_allocations);
-    std::printf("Intrusive lists insert/erase allocations: %zu\n", allocations);
+    std::printf("Intrusive lists insert/erase allocations: %zu\n", list_allocations);
+    std::printf("Educational make_shared allocations: %zu; copy/lock allocations: %zu\n",
+                shared_setup, shared_cycle_allocations);
+    std::printf("Control block frees after weak reset: %zu; failed-control cleanup calls: %d\n",
+                control_frees, calls);
     return setup > 0 && pool_allocations == 0 && pool.available() == 3
         && arena_setup > 0 && arena_allocations == 0
         && vector_setup > 0 && vector_allocations == 0 && values.size() == 64
-        && allocations == 0 && active.empty() && available.empty() ? 0 : 1;
+        && list_allocations == 0 && active.empty() && available.empty()
+        && shared_setup == 1 && shared_cycle_allocations == 0
+        && control_frees == 1 && allocation_failed && calls == 1 ? 0 : 1;
 }

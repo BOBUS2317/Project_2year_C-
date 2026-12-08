@@ -1,4 +1,5 @@
 include(GoogleTest)
+find_package(Threads REQUIRED)
 
 add_executable(particles_tests
     aligned_memory_test.cpp
@@ -8,10 +9,12 @@ add_executable(particles_tests
     particle_test.cpp
     particle_vector_test.cpp
     pool_allocator_test.cpp
+    smart_ptr_test.cpp
     smoke_test.cpp)
 target_link_libraries(particles_tests PRIVATE
     particles::particles
-    GTest::gtest_main)
+    GTest::gtest_main
+    Threads::Threads)
 particles_set_warnings(particles_tests)
 
 # Регистрирует каждый TEST() как отдельный тест CTest.
