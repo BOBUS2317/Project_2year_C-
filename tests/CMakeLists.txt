@@ -4,6 +4,7 @@ add_executable(particles_tests
     aligned_memory_test.cpp
     initial_state_test.cpp
     particle_test.cpp
+    pool_allocator_test.cpp
     smoke_test.cpp)
 target_link_libraries(particles_tests PRIVATE
     particles::particles
@@ -14,3 +15,9 @@ particles_set_warnings(particles_tests)
 # PRE_TEST: список тестов собирается при запуске ctest, а не при сборке —
 # сборка не падает, если .exe по какой-то причине не стартует.
 gtest_discover_tests(particles_tests DISCOVERY_MODE PRE_TEST)
+
+# Отдельный процесс с перехватом operator new для проверки отсутствия аллокаций.
+add_executable(particles_pool_allocation_probe pool_allocation_probe.cpp)
+target_link_libraries(particles_pool_allocation_probe PRIVATE particles::particles)
+particles_set_warnings(particles_pool_allocation_probe)
+add_test(NAME PoolAllocator.NoAllocationsAfterSetup COMMAND particles_pool_allocation_probe)

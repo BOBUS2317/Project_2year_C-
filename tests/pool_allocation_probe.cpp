@@ -1,0 +1,70 @@
+// Отдельный процесс: перехват new не затрагивает GoogleTest.
+#include <particles/pool_allocator.hpp>
+#include <particles/particle.hpp>
+#include <cstdlib>
+#include <cstdio>
+#include <new>
+#include <cstddef>
+#include <limits>
+#ifdef _MSC_VER
+#include <malloc.h>
+#endif
+
+namespace {
+bool measuring = false;
+std::size_t allocations = 0;
+void free_aligned(void* p) noexcept {
+#ifdef _MSC_VER
+    _aligned_free(p);
+#else
+    std::free(p);
+#endif
+}
+}
+void* operator new(std::size_t bytes) {
+    if (measuring) ++allocations;
+    if (void* p = std::malloc(bytes == 0 ? 1 : bytes)) return p;
+    throw std::bad_alloc{};
+}
+void operator delete(void* p) noexcept { std::free(p); }
+void operator delete(void* p, std::size_t) noexcept { std::free(p); }
+void* operator new(std::size_t bytes, std::align_val_t align) {
+    if (measuring) ++allocations;
+    const auto a = static_cast<std::size_t>(align);
+    if (bytes > std::numeric_limits<std::size_t>::max() - (a - 1)) {
+        throw std::bad_alloc{};
+    }
+    const auto size = bytes == 0 ? a : ((bytes + a - 1) / a) * a;
+#ifdef _MSC_VER
+    if (void* p = _aligned_malloc(size, a)) return p;
+#else
+    if (void* p = std::aligned_alloc(a, size)) return p;
+#endif
+    throw std::bad_alloc{};
+}
+void operator delete(void* p, std::align_val_t) noexcept { free_aligned(p); }
+void operator delete(void* p, std::size_t, std::align_val_t) noexcept { free_aligned(p); }
+void* operator new[](std::size_t n) { return ::operator new(n); }
+void operator delete[](void* p) noexcept { ::operator delete(p); }
+void operator delete[](void* p, std::size_t) noexcept { ::operator delete(p); }
+void* operator new[](std::size_t n, std::align_val_t a) { return ::operator new(n, a); }
+void operator delete[](void* p, std::align_val_t a) noexcept { ::operator delete(p, a); }
+void operator delete[](void* p, std::size_t, std::align_val_t a) noexcept { ::operator delete(p, a); }
+int main() {
+    measuring = true;
+    particles::PoolAllocator<particles::Particle> pool{3};
+    const auto setup = allocations;
+    allocations = 0;
+    for (int i = 0; i < 10000; ++i) {
+        auto a = pool.try_acquire();
+        auto b = pool.try_acquire();
+        auto c = pool.try_acquire();
+        if (!a || !b || !c || pool.try_acquire()) return 2;
+        b.reset();
+        auto d = pool.try_acquire();
+        if (!d) return 3;
+    }
+    measuring = false;
+    std::printf("Setup allocations: %zu; acquire/release allocations: %zu\n", setup, allocations);
+    return setup > 0 && allocations == 0 && pool.available() == 3 ? 0 : 1;
+}
