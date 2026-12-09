@@ -58,6 +58,22 @@ class PoolAllocator {
     };
 
 public:
+    // Невладеющий индексный вид. Слоты имеют собственный stride с метаданными,
+    // поэтому их значения T нельзя ошибочно представлять как std::span<T>.
+    class View {
+        friend class PoolAllocator;
+        State* state_ = nullptr;
+        explicit View(State* state) noexcept : state_(state) {}
+
+    public:
+        View() noexcept = default;
+        [[nodiscard]] std::size_t size() const noexcept { return state_ ? state_->capacity : 0; }
+        T& operator[](std::size_t index) const noexcept { return state_->slots[index].value; }
+    };
+
+    // Вид действует, пока арена удерживается пулом или выданными владельцами.
+    [[nodiscard]] View view() noexcept { return View{state_.get()}; }
+
     class Deleter {
         friend class PoolAllocator;
 

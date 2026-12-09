@@ -5,6 +5,7 @@
 #include <particles/intrusive_list.hpp>
 #include <particles/educational/smart_ptr.hpp>
 #include <particles/particle_block.hpp>
+#include <particles/particle_pool.hpp>
 #include <array>
 #include <particles/particle.hpp>
 #include <cstdlib>
@@ -168,6 +169,29 @@ int main() {
         particles::set_alive_mask(layouts[1], 0);
     }
     const auto block_allocations = allocations;
+    allocations = 0;
+    particles::ParticlePool particle_pool{65};
+    const auto particle_pool_setup = allocations;
+    allocations = 0;
+    std::array<particles::ParticleHandle, 65> handles{};
+    std::size_t cursor = 0;
+    for (int cycle = 0; cycle < 10000; ++cycle) {
+        for (auto& handle : handles) {
+            const auto born = particle_pool.spawn_from_table(cursor);
+            if (!born) return 10;
+            handle = *born;
+        }
+        for (std::size_t i = 0; i < handles.size(); i += 2) {
+            if (!particle_pool.kill(handles[i])) return 11;
+        }
+        for (std::size_t i = 0; i < (handles.size() + 1) / 2; ++i) {
+            if (!particle_pool.spawn_from_table(cursor)) return 12;
+        }
+        if (particle_pool.spawn_from_table(cursor) || !particle_pool.validate_invariants()) return 13;
+        particle_pool.clear();
+        if (!particle_pool.empty() || !particle_pool.validate_invariants()) return 14;
+    }
+    const auto particle_pool_allocations = allocations;
     measuring = false;
     std::printf("Pool setup: %zu; acquire/release allocations: %zu\n", setup, pool_allocations);
     std::printf("Arena setup: %zu; allocate/deallocate/reset allocations: %zu\n",
@@ -181,11 +205,13 @@ int main() {
                 control_frees, calls);
     std::printf("ParticleBlock size: %zu; align: %zu; data/mask allocations: %zu\n",
                 sizeof(particles::ParticleBlock), alignof(particles::ParticleBlock), block_allocations);
+    std::printf("ParticlePool setup: %zu; spawn/kill/clear allocations: %zu\n",
+                particle_pool_setup, particle_pool_allocations);
     return setup > 0 && pool_allocations == 0 && pool.available() == 3
         && arena_setup > 0 && arena_allocations == 0
         && vector_setup > 0 && vector_allocations == 0 && values.size() == 64
         && list_allocations == 0 && active.empty() && available.empty()
         && shared_setup == 1 && shared_cycle_allocations == 0
         && control_frees == 1 && allocation_failed && calls == 1
-        && block_allocations == 0 ? 0 : 1;
+        && block_allocations == 0 && particle_pool_setup > 0 && particle_pool_allocations == 0 ? 0 : 1;
 }

@@ -14,13 +14,13 @@
 namespace particles {
 
 struct IntrusiveHook;
-template <typename T, IntrusiveHook T::* Member>
+template <typename T, IntrusiveHook T::* Member, typename Storage = std::span<T>>
 class IntrusiveList;
 
 // Инициализировать содержащие hook объекты через {}. Сохраняет POD-свойства.
 // Связи индексные; owner служит только для проверки принадлежности списку.
 struct IntrusiveHook {
-    template <typename T, IntrusiveHook T::* Member>
+    template <typename T, IntrusiveHook T::* Member, typename Storage>
     friend class IntrusiveList;
 
 private:
@@ -31,8 +31,15 @@ private:
 
 // Невладеющий список поверх стабильного массива. Хранилище обязано пережить
 // список; нельзя перемещать/перезаписывать связанные элементы или их hooks.
-template <typename T, IntrusiveHook T::* Member>
+template <typename T, IntrusiveHook T::* Member, typename Storage>
 class IntrusiveList {
+    static_assert(std::is_trivially_copyable_v<Storage> && std::default_initializable<Storage>
+                  && std::is_nothrow_move_constructible_v<Storage>
+                  && std::is_nothrow_move_assignable_v<Storage>, "Storage must be a non-owning view");
+    static_assert(requires(const Storage& storage, std::size_t index) {
+        { storage.size() } noexcept -> std::convertible_to<std::size_t>;
+        { storage[index] } noexcept -> std::same_as<T&>;
+    });
 public:
     using value_type = T;
     using index_type = std::uint32_t;
@@ -82,7 +89,7 @@ public:
     using reverse_iterator = std::reverse_iterator<iterator>;
     using const_reverse_iterator = std::reverse_iterator<const_iterator>;
 
-    explicit IntrusiveList(std::span<T> storage) : storage_(storage) {
+    explicit IntrusiveList(Storage storage) : storage_(std::move(storage)) {
         if (storage.size() > kEnd) {
             throw std::length_error("IntrusiveList index range exceeded");
         }
@@ -108,6 +115,28 @@ public:
     }
     [[nodiscard]] index_type front_index() const noexcept { return head_; }
     [[nodiscard]] index_type back_index() const noexcept { return tail_; }
+
+    // Диагностическая проверка без аллокаций; O(storage.size()).
+    [[nodiscard]] bool validate() const noexcept {
+        if (size_ > storage_.size()) { return false; }
+        auto previous = kEnd;
+        auto index = head_;
+        size_type visited = 0;
+        while (index != kEnd) {
+            if (index >= storage_.size() || visited >= size_) { return false; }
+            const auto& current = hook(index);
+            if (current.owner_ != this || current.previous_ != previous) { return false; }
+            previous = index;
+            index = current.next_;
+            ++visited;
+        }
+        if (visited != size_ || previous != tail_) { return false; }
+        size_type owned = 0;
+        for (size_type i = 0; i < storage_.size(); ++i) {
+            owned += (storage_[i].*Member).owner_ == this ? 1u : 0u;
+        }
+        return owned == size_;
+    }
 
     [[nodiscard]] bool try_push_front(index_type index) noexcept {
         return link(index, kEnd, head_);
@@ -177,7 +206,7 @@ private:
         }
     }
 
-    std::span<T> storage_;
+    Storage storage_;
     index_type head_ = kEnd;
     index_type tail_ = kEnd;
     size_type size_ = 0;

@@ -40,6 +40,7 @@ std::vector<int> values(const L& list) {
 TEST(IntrusiveList, EmptyStorageRejectsIndicesAndHasEmptyRange) {
     List list{std::span<Block>{}};
     EXPECT_TRUE(list.empty());
+    EXPECT_TRUE(list.validate());
     EXPECT_EQ(list.begin(), list.end());
     EXPECT_EQ(list.rbegin(), list.rend());
     EXPECT_EQ(list.front_index(), List::kEnd);
@@ -225,6 +226,7 @@ TEST(IntrusiveList, MixedOperationsMatchStandardListModel) {
             if (present) { expected.erase(position); }
         }
         ASSERT_EQ(actual.size(), expected.size());
+        ASSERT_TRUE(actual.validate());
         EXPECT_EQ(values(actual), (std::vector<int>{expected.begin(), expected.end()}));
         for (List::index_type i = 0; i < 16; ++i) {
             EXPECT_EQ(actual.contains(i),

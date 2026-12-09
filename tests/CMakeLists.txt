@@ -8,6 +8,7 @@ add_executable(particles_tests
     intrusive_list_test.cpp
     particle_test.cpp
     particle_block_test.cpp
+    particle_pool_test.cpp
     particle_vector_test.cpp
     pool_allocator_test.cpp
     smart_ptr_test.cpp
