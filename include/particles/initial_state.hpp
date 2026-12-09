@@ -89,6 +89,6 @@ constexpr std::array<T, Count> generate_initial_states(
 }
 
 // Небольшая таблица, а не миллионы элементов в исполняемом файле.
-inline constexpr auto kInitialStates = generate_initial_states<256>(kDefaultConfig);
+inline constexpr auto kInitialStates = generate_initial_states<kInitialStateCount>(kDefaultConfig);
 
 } // namespace particles

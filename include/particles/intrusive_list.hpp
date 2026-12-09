@@ -65,6 +65,7 @@ public:
         using iterator_concept = std::bidirectional_iterator_tag;
 
         BasicIterator() noexcept = default;
+        [[nodiscard]] index_type index() const noexcept { return index_; }
         template <bool Other> requires (Constant && !Other)
         BasicIterator(BasicIterator<Other> other) noexcept
             : list_(other.list_), index_(other.index_) {}

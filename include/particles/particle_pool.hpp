@@ -43,6 +43,7 @@ inline std::uint64_t allocate_particle_pool_id() {
 } // namespace detail
 
 class ParticlePool {
+    friend class ParticleSystem;
     using Storage = PoolAllocator<ParticleBlock>;
     using Index = std::uint32_t;
     using ActiveList = IntrusiveList<ParticleBlock, &ParticleBlock::active_hook, Storage::View>;
