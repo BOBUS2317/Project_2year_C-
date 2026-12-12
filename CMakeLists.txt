@@ -30,6 +30,7 @@ add_library(particles::particles ALIAS particles)
 target_include_directories(particles PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_compile_features(particles PUBLIC cxx_std_23)
+target_link_libraries(particles PUBLIC Boost::headers)
 particles_apply_options(particles)
 particles_set_warnings(particles)
 set_target_properties(particles PROPERTIES INTERPROCEDURAL_OPTIMIZATION FALSE)

@@ -9,6 +9,7 @@ add_executable(particles_tests
     particle_test.cpp
     particle_block_test.cpp
     particle_pool_test.cpp
+    particle_handle_hash_test.cpp
     particle_vector_test.cpp
     pool_allocator_test.cpp
     pool_stl_allocator_test.cpp

@@ -8,9 +8,10 @@ class ParticlesDependencies(ConanFile):
     required_conan_version = ">=2.0"
     settings = "os", "compiler", "build_type", "arch"
     options = {"with_tests": [True, False], "with_bench": [True, False]}
-    default_options = {"with_tests": True, "with_bench": True}
+    default_options = {"with_tests": True, "with_bench": True, "boost/*:header_only": True}
 
     def requirements(self):
+        self.requires("boost/1.87.0")
         if self.options.with_tests:
             self.requires("gtest/1.15.0")
         if self.options.with_bench:

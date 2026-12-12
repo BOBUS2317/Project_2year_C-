@@ -3,9 +3,12 @@
 #include <particles/particle_pool.hpp>
 #include <particles/particle_system.hpp>
 #include <particles/effect_presets.hpp>
+#include <particles/particle_handle_hash.hpp>
 
 #include <format>
 #include <iostream>
+#include <string_view>
+#include <unordered_map>
 
 int main() {
     std::cout << std::format("particles {}.{}\n", particles::kVersionMajor, particles::kVersionMinor);
@@ -46,13 +49,19 @@ int main() {
         static_cast<void>(smoke.update(0.1f));
         static_cast<void>(sparks.update(0.1f));
     }
+    // Вспомогательные подписи выбранных частиц, вне цикла обновления.
+    const std::unordered_map<particles::ParticleHandle, std::string_view,
+                             boost::hash<particles::ParticleHandle>> labels{
+        {smoke_handle, "smoke"}, {spark_handle, "sparks"}};
     const auto mist = smoke.get(smoke_handle);
     const auto spark = sparks.get(spark_handle);
     if (!mist || !spark) { return 1; }
-    std::cout << std::format("After 1 s, smoke: y={:.3f}, vy={:.3f}, alpha={:.3f}, alive={}\n",
-                            mist->position.y, mist->velocity.y, mist->color.a, smoke.size());
-    std::cout << std::format("After 1 s, sparks: y={:.3f}, vy={:.3f}, alpha={:.3f}, alive={}\n",
-                            spark->position.y, spark->velocity.y, spark->color.a, sparks.size());
+    std::cout << std::format("After 1 s, {}: y={:.3f}, vy={:.3f}, alpha={:.3f}, alive={}\n",
+                            labels.at(smoke_handle), mist->position.y, mist->velocity.y,
+                            mist->color.a, smoke.size());
+    std::cout << std::format("After 1 s, {}: y={:.3f}, vy={:.3f}, alpha={:.3f}, alive={}\n",
+                            labels.at(spark_handle), spark->position.y, spark->velocity.y,
+                            spark->color.a, sparks.size());
     return pool.validate_invariants() && smoke.pool().validate_invariants()
         && sparks.pool().validate_invariants() ? 0 : 1;
 }

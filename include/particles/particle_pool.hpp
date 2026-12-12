@@ -2,6 +2,7 @@
 
 #include <particles/initial_state.hpp>
 #include <particles/particle_block.hpp>
+#include <particles/particle_handle.hpp>
 #include <particles/particle_vector.hpp>
 #include <particles/pool_allocator.hpp>
 
@@ -19,13 +20,6 @@
 #include <utility>
 
 namespace particles {
-
-struct ParticleHandle {
-    std::uint64_t pool_id{};
-    std::size_t slot{};
-    std::uint64_t generation{};
-    bool operator==(const ParticleHandle&) const = default;
-};
 
 namespace detail {
 

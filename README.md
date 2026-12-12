@@ -499,9 +499,11 @@ Validate_invariants без аллокаций проверяет маски, с�
 | 3.7 | ParticleBlock | AoSoA по 8 дорожек, маски и снимки рождения |
 | 3.8 | ParticlePool | Spawn/kill, поколения, таблицы и согласованные списки |
 | 3А | PoolResource, PoolSTLAllocator | Непрерывные массивы, allocator_traits и повторное использование блоков |
+| 3Б | Boost.ContainerHash и benchmark контейнеров | Ключи ParticleHandle, сравнение ParticleVector/std::vector |
 
-Реализация памяти/контейнеров блока 3 завершена. Отдельно остаются Conan,
-clang-tidy/форматирование, Boost-интеграция, измерение покрытия и проверка CI/MSVC.
+Память/контейнеры блока 3, Conan, Boost и их бенчмарки реализованы;
+CI проверяет Linux, MinGW и MSVC. Отдельно остаются clang-tidy/форматирование
+и измерение покрытия.
 ArenaAllocator доступен как отдельная стратегия для временных данных;
 рабочий ParticlePool использует PoolAllocator и стандартные unique_ptr.
 
@@ -568,8 +570,9 @@ SIMD-ядро сохраняет эту точность: вычисляет п�
 Нужны CMake 3.25+, Ninja и компилятор с поддержкой C++23 (GCC или Clang;
 на Windows — MinGW или MSVC). В CI добавлена проверка MSVC; её результат
 нужно оценивать по фактическому запуску, а не только наличию задания.
-По умолчанию FetchContent загружает GoogleTest 1.15.2 и Google Benchmark 1.9.1
-с GitHub. Альтернативный путь через Conan 2 описан ниже.
+По умолчанию FetchContent загружает GoogleTest 1.15.2, Google Benchmark 1.9.1
+и заголовки Boost 1.87.0. Для Boost проверяется SHA-256 официального архива.
+Альтернативный путь через Conan 2 описан ниже.
 
 Linux:
 
@@ -594,7 +597,8 @@ ctest --preset debug
 
 ### Сборка через Conan 2
 
-Рецепт `conanfile.py` получает GoogleTest 1.15.0 и Google Benchmark 1.9.1
+Рецепт `conanfile.py` получает GoogleTest 1.15.0, Google Benchmark 1.9.1
+и Boost 1.87.0 с опцией header_only
 из ConanCenter. Версия GoogleTest в этом пути отличается от FetchContent;
 оба пути запускают один и тот же набор тестов проекта. Интеграция использует
 [CMakeDeps и CMakeToolchain](https://docs.conan.io/2/reference/tools/cmake/cmakedeps.html).
@@ -621,14 +625,15 @@ ctest --test-dir build/conan-build --output-on-failure --no-tests=error
 
 Для сборки без тестов и бенчмарков передайте Conan
 `-o "&:with_tests=False" -o "&:with_bench=False"`: настройки CMake сформируются автоматически.
+Boost остаётся зависимостью демо и при выключенных тестах/бенчмарках.
 `PARTICLES_WARNINGS_AS_ERRORS=ON` включает `-Werror` или `/WX` только для наших
 целей. Сборка MSVC использует `/W4`, `/permissive-` и UTF-8; `PARTICLES_NATIVE`
 и совместный режим ASan/UBSan для неё должны оставаться выключенными.
 Наличие рецепта не закрывает остальные требования: clang-tidy, покрытие,
-бенчмарки контейнеров и BMP-инструмент ещё предстоит реализовать.
+BMP-инструмент и последующие прикладные этапы ещё предстоит реализовать.
 
-Проверено локально: GCC 16 Release через Conan и FetchContent — по 112 проверок
-CTest; Clang 23 Debug с ASan/UBSan/LeakSanitizer, без бенчмарка — 112 проверок.
+Проверено локально: GCC 16 Release через Conan — 138 проверок CTest;
+Clang 23 Debug через FetchContent с ASan/UBSan/LeakSanitizer, без бенчмарка — 138.
 Сборка Google Benchmark 1.9.1 из исходников на Clang 23 останавливается на
 `__COUNTER__` (`-Wc2y-extensions` вместе с его `-pedantic-errors`). Для проверки
 движка этим компилятором можно отключить бенчмарк через
@@ -724,3 +729,52 @@ Allocation probe отдельно перехватывает глобальны�
 Это не измерение системных вызовов ОС: malloc может обслуживать запросы из кеша.
 Таблица времени, условия и исходные повторы находятся в
 [отчёте по аллокаторам](bench/results/README.md#poolstlallocator-arenaallocator-и-stdallocator).
+
+## Boost и ключи ParticleHandle
+
+`particles/particle_handle.hpp` содержит только публичный ключ: pool_id, slot,
+generation и сравнение. Для хеширования подключите `particle_handle_hash.hpp`:
+
+```cpp
+#include <particles/particle_handle_hash.hpp>
+#include <unordered_map>
+
+std::unordered_map<particles::ParticleHandle, int,
+                   boost::hash<particles::ParticleHandle>> labels;
+```
+
+Функция `particles::hash_value` находится через ADL и объединяет все три поля
+с помощью boost::hash_combine. Равные ключи имеют равные хеши, коллизии различает
+operator==. Слот другого пула или новое поколение того же слота — другой ключ.
+Само число hash не является постоянным идентификатором для сохранения в файл
+и может меняться с версией Boost или архитектурой.
+
+В демо карта хранит подписи выбранных smoke/sparks частиц, вне update-цикла.
+Хеширование не меняет структуру пула или правила жизни handles. Это
+интеграция Boost.ContainerHash для собственного типа ключа; своя hash map
+не требуется, поскольку собственные vector и list уже реализованы.
+Используются только заголовки Boost: новых DLL или бинарных библиотек Boost нет.
+
+## Сравнение ParticleVector и std::vector
+
+```sh
+./build/conan-build/bench/particles_bench --benchmark_filter='BM_(OwnVector|StdVector)_' --benchmark_min_time=0.15s --benchmark_repetitions=7 --benchmark_enable_random_interleaving=true --benchmark_out=vectors.json --benchmark_out_format=json
+```
+
+Матрица: по 1000/10 000 одинаковых Particle, одинаковый аллокатор внутри каждой
+пары (std::allocator, PoolSTLAllocator или ArenaAllocator), три сценария:
+
+- Grow: создание пустого вектора, push_back без reserve, уничтожение.
+- ReservedFill: создание, reserve(N), заполнение и уничтожение, всё в таймере.
+- Traverse: только чтение позиции x через range-based for и проверка суммы;
+  подготовка вектора вне таймера. Используются собственные итераторы ParticleVector.
+
+Подготовка ресурсов исключена. В Grow/ReservedFill сброс Arena включён после
+уничтожения вектора. Pool имеет два блока по 2*N*sizeof(Particle), Arena —
+8*N*sizeof(Particle)+4096 байт под остающиеся до reset прежние буферы.
+Счётчик final_capacity показывает запас ёмкости после заполнения: политика
+роста стандартного контейнера может различаться между реализациями STL.
+Наличие reserve и стоимость аллокатора рассматриваются отдельно от обхода;
+результат одного сценария не доказывает превосходство контейнера в целом.
+Условия, таблица и исходные повторы сохранены в
+[отчёте по контейнерам](bench/results/container-comparison.md).
