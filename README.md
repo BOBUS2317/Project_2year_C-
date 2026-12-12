@@ -512,8 +512,10 @@ color_new = lerp(initial_color, end_color, age)
 ## Сборка и проверки
 
 Нужны CMake 3.25+, Ninja и компилятор с поддержкой C++23 (GCC или Clang;
-на Windows — MinGW). При первой конфигурации FetchContent загружает GoogleTest
-и Google Benchmark с GitHub.
+на Windows — MinGW или MSVC). В CI добавлена проверка MSVC; её результат
+нужно оценивать по фактическому запуску, а не только наличию задания.
+По умолчанию FetchContent загружает GoogleTest 1.15.2 и Google Benchmark 1.9.1
+с GitHub. Альтернативный путь через Conan 2 описан ниже.
 
 Linux:
 
@@ -532,3 +534,42 @@ ctest --preset debug
 скоростей и отклонение недопустимой конфигурации. Проверки `static_assert`
 подтверждают POD-свойства, отклонение неподходящих типов и вычисление начальных
 состояний при компиляции. Текущий бенчмарк — инфраструктурная заглушка.
+
+### Сборка через Conan 2
+
+Рецепт `conanfile.py` получает GoogleTest 1.15.0 и Google Benchmark 1.9.1
+из ConanCenter. Версия GoogleTest в этом пути отличается от FetchContent;
+оба пути запускают один и тот же набор тестов проекта. Интеграция использует
+[CMakeDeps и CMakeToolchain](https://docs.conan.io/2/reference/tools/cmake/cmakedeps.html).
+Сначала установите Conan 2, CMake и Ninja и убедитесь, что они доступны в терминале.
+
+В корне проекта выполните (Linux, либо Developer PowerShell для MSVC):
+
+```sh
+conan profile detect
+conan install . --output-folder=build/conan-release -s build_type=Release -s compiler.cppstd=23 --build=missing
+cmake -S . -B build/conan-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=build/conan-release/conan_toolchain.cmake -DPARTICLES_WARNINGS_AS_ERRORS=ON
+cmake --build build/conan-build --parallel 2
+ctest --test-dir build/conan-build --output-on-failure --no-tests=error
+```
+
+`conan profile detect` нужен один раз, если профиль ещё не создан. Проверьте
+указанный в нём компилятор. Для Debug передайте `-s build_type=Debug` и
+`-DCMAKE_BUILD_TYPE=Debug`, используя отдельные каталоги зависимостей и сборки.
+Не меняйте способ получения зависимостей внутри уже настроенного каталога.
+
+Для сборки без тестов и бенчмарков передайте Conan
+`-o "&:with_tests=False" -o "&:with_bench=False"`: настройки CMake сформируются автоматически.
+`PARTICLES_WARNINGS_AS_ERRORS=ON` включает `-Werror` или `/WX` только для наших
+целей. Сборка MSVC использует `/W4`, `/permissive-` и UTF-8; `PARTICLES_NATIVE`
+и совместный режим ASan/UBSan для неё должны оставаться выключенными.
+Наличие рецепта не закрывает остальные требования: clang-tidy, покрытие,
+SIMD и содержательные бенчмарки ещё предстоит реализовать.
+
+Проверено локально: GCC 16 Release через Conan и FetchContent — по 112 проверок
+CTest; Clang 23 Debug с ASan/UBSan/LeakSanitizer, без бенчмарка — 112 проверок.
+Сборка Google Benchmark 1.9.1 из исходников на Clang 23 останавливается на
+`__COUNTER__` (`-Wc2y-extensions` вместе с его `-pedantic-errors`). Для проверки
+движка этим компилятором можно отключить бенчмарк через
+`-DPARTICLES_BUILD_BENCH=OFF`. Совместимость самого бенчмарка с Clang 23
+пока не подтверждена; в CI используется Clang 18.

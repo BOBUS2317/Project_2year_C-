@@ -14,6 +14,10 @@ option(PARTICLES_BUILD_TESTS "Собирать тесты (GoogleTest)" ON)
 option(PARTICLES_BUILD_BENCH "Собирать бенчмарки (Google Benchmark)" ON)
 option(PARTICLES_SANITIZE    "ASan + UBSan для своих целей" OFF)
 option(PARTICLES_NATIVE      "-march=native для своих целей" OFF)
+option(PARTICLES_WARNINGS_AS_ERRORS "Предупреждения своих целей как ошибки" OFF)
+set(PARTICLES_DEPENDENCY_PROVIDER "FETCHCONTENT" CACHE STRING
+    "Источник зависимостей: FETCHCONTENT или CONAN")
+set_property(CACHE PARTICLES_DEPENDENCY_PROVIDER PROPERTY STRINGS FETCHCONTENT CONAN)
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(Options)

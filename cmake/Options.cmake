@@ -4,19 +4,29 @@
 
 # Предупреждения — PRIVATE: не протекают к тем, кто линкуется с целью.
 function(particles_set_warnings target)
-    target_compile_options(${target} PRIVATE
-        -Wall -Wextra -Wpedantic
-        -Wconversion -Wsign-conversion -Wshadow
-        -Wold-style-cast -Wnon-virtual-dtor)
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /W4 /permissive- /utf-8 /Zc:__cplusplus)
+        if(PARTICLES_WARNINGS_AS_ERRORS)
+            target_compile_options(${target} PRIVATE /WX)
+        endif()
+    else()
+        target_compile_options(${target} PRIVATE
+            -Wall -Wextra -Wpedantic
+            -Wconversion -Wsign-conversion -Wshadow
+            -Wold-style-cast -Wnon-virtual-dtor)
+        if(PARTICLES_WARNINGS_AS_ERRORS)
+            target_compile_options(${target} PRIVATE -Werror)
+        endif()
+    endif()
 endfunction()
 
 # Флаги, которые должны дойти до каждого потребителя библиотеки, — INTERFACE.
 function(particles_apply_options target)
     if(PARTICLES_SANITIZE)
-        if(MINGW)
-            # libasan в MinGW-сборках GCC нет — линковка падает.
+        if(MINGW OR MSVC)
+            # MinGW не поставляет libasan; MSVC не поддерживает эту пару флагов.
             message(FATAL_ERROR
-                "Санитайзеры не поддерживаются MinGW. "
+                "Этот режим ASan+UBSan поддерживается только GCC/Clang на Linux. "
                 "Используйте пресет debug в WSL/Linux или debug-win без них.")
         endif()
         set(_san -fsanitize=address,undefined -fno-omit-frame-pointer
@@ -26,6 +36,10 @@ function(particles_apply_options target)
     endif()
 
     if(PARTICLES_NATIVE)
+        if(MSVC)
+            message(FATAL_ERROR
+                "PARTICLES_NATIVE requires GCC/Clang; leave it OFF for portable MSVC builds.")
+        endif()
         target_compile_options(${target} INTERFACE -march=native)
     endif()
 

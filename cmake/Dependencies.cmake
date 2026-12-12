@@ -1,3 +1,16 @@
+if(PARTICLES_DEPENDENCY_PROVIDER STREQUAL "CONAN")
+    # CMakeDeps создаёт конфигурации с теми же именами целей, что FetchContent.
+    if(PARTICLES_BUILD_TESTS)
+        find_package(GTest CONFIG REQUIRED)
+    endif()
+    if(PARTICLES_BUILD_BENCH)
+        find_package(benchmark CONFIG REQUIRED)
+    endif()
+    return()
+elseif(NOT PARTICLES_DEPENDENCY_PROVIDER STREQUAL "FETCHCONTENT")
+    message(FATAL_ERROR "Unknown PARTICLES_DEPENDENCY_PROVIDER: ${PARTICLES_DEPENDENCY_PROVIDER}")
+endif()
+
 include(FetchContent)
 
 # Фиксированные теги, а не main: сборка воспроизводима.
