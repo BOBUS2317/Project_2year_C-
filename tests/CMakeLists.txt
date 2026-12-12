@@ -12,6 +12,7 @@ add_executable(particles_tests
     particle_vector_test.cpp
     pool_allocator_test.cpp
     scalar_update_test.cpp
+    simd_update_test.cpp
     smart_ptr_test.cpp
     smoke_test.cpp)
 target_link_libraries(particles_tests PRIVATE

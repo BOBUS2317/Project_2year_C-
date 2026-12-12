@@ -206,7 +206,7 @@ int main() {
     allocations = 0;
     particles::ParticleSystem smoke{65, particles::kSmokePreset.update};
     particles::ParticleSystem sparks{65, particles::kSparksPreset.update};
-    const auto scalar_setup = allocations;
+    const auto update_setup = allocations;
     allocations = 0;
     std::size_t smoke_cursor = 0;
     std::size_t spark_cursor = 0;
@@ -215,15 +215,15 @@ int main() {
             if (!smoke.spawn_from_table(smoke_cursor, particles::kSmokeInitialStates)
                 || !sparks.spawn_from_table(spark_cursor, particles::kSparksInitialStates)) return 15;
         }
-        const auto mist = smoke.update_scalar(0.1f);
-        const auto spark = sparks.update_scalar(10.0f);
+        const auto mist = cycle % 2 == 0 ? smoke.update_scalar(0.1f) : smoke.update(0.1f);
+        const auto spark = cycle % 2 == 0 ? sparks.update_scalar(10.0f) : sparks.update(10.0f);
         if (mist.updated != 65 || mist.expired != 0 || mist.numerical_failures != 0
             || spark.updated != 65 || spark.expired != 65 || spark.numerical_failures != 0) return 16;
         smoke.clear();
         sparks.clear();
         if (!smoke.pool().validate_invariants() || !sparks.pool().validate_invariants()) return 17;
     }
-    const auto scalar_allocations = allocations;
+    const auto update_allocations = allocations;
     measuring = false;
     std::printf("Pool setup: %zu; acquire/release allocations: %zu\n", setup, pool_allocations);
     std::printf("Arena setup: %zu; allocate/deallocate/reset allocations: %zu\n",
@@ -239,8 +239,8 @@ int main() {
                 sizeof(particles::ParticleBlock), alignof(particles::ParticleBlock), block_allocations);
     std::printf("ParticlePool setup: %zu; spawn/kill/clear allocations: %zu\n",
                 particle_pool_setup, particle_pool_allocations);
-    std::printf("Two effects setup: %zu; spawn/scalar-update/clear allocations: %zu\n",
-                scalar_setup, scalar_allocations);
+    std::printf("Two effects setup: %zu; spawn/scalar-or-selected-update/clear allocations: %zu\n",
+                update_setup, update_allocations);
     return setup > 0 && pool_allocations == 0 && pool.available() == 3
         && arena_setup > 0 && arena_allocations == 0
         && vector_setup > 0 && vector_allocations == 0 && values.size() == 64
@@ -248,5 +248,5 @@ int main() {
         && shared_setup == 1 && shared_cycle_allocations == 0
         && control_frees == 1 && allocation_failed && calls == 1
         && block_allocations == 0 && particle_pool_setup > 0 && particle_pool_allocations == 0
-        && scalar_setup > 0 && scalar_allocations == 0 ? 0 : 1;
+        && update_setup > 0 && update_allocations == 0 ? 0 : 1;
 }

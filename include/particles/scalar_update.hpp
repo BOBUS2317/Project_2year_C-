@@ -23,8 +23,9 @@ inline bool representable_float(double value) noexcept {
 // активных дорожек получены через ParticlePool. Маски/hooks не изменяются:
 // результат коммитит система через retain, поддерживая целостность списков.
 template <SimdBlock B>
-ScalarBlockResult update_scalar_block(B& block, const UpdateConfig& config, float dt) noexcept {
-    ScalarBlockResult result{static_cast<LaneMask>(block.alive_mask & block.valid_mask)};
+ScalarBlockResult update_scalar_block(B& block, const UpdateConfig& config, float dt,
+                                    LaneMask selected = 255) noexcept {
+    ScalarBlockResult result{static_cast<LaneMask>(block.alive_mask & block.valid_mask & selected)};
     if (dt == 0.0f) { return result; }
     for (std::size_t lane = 0; lane < kParticleLanes; ++lane) {
         const auto bit = static_cast<LaneMask>(1u << lane);

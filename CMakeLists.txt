@@ -15,6 +15,7 @@ option(PARTICLES_BUILD_BENCH "Собирать бенчмарки (Google Benchm
 option(PARTICLES_SANITIZE    "ASan + UBSan для своих целей" OFF)
 option(PARTICLES_NATIVE      "-march=native для своих целей" OFF)
 option(PARTICLES_WARNINGS_AS_ERRORS "Предупреждения своих целей как ошибки" OFF)
+option(PARTICLES_ENABLE_AVX2 "Собирать отдельное AVX2-ядро на x86" ON)
 set(PARTICLES_DEPENDENCY_PROVIDER "FETCHCONTENT" CACHE STRING
     "Источник зависимостей: FETCHCONTENT или CONAN")
 set_property(CACHE PARTICLES_DEPENDENCY_PROVIDER PROPERTY STRINGS FETCHCONTENT CONAN)
@@ -23,14 +24,26 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(Options)
 include(Dependencies)
 
-# Header-only библиотека: сама ничего не компилирует, но через INTERFACE
-# передаёт include-путь и флаги (native/санитайзеры) всем, кто с ней линкуется.
-add_library(particles INTERFACE)
+# Детектор CPU компилируется без AVX; специализированное ядро — отдельно.
+add_library(particles STATIC src/update_backend.cpp)
 add_library(particles::particles ALIAS particles)
-target_include_directories(particles INTERFACE
+target_include_directories(particles PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/include")
-target_compile_features(particles INTERFACE cxx_std_23)
+target_compile_features(particles PUBLIC cxx_std_23)
 particles_apply_options(particles)
+particles_set_warnings(particles)
+set_target_properties(particles PROPERTIES INTERPROCEDURAL_OPTIMIZATION FALSE)
+
+if(PARTICLES_ENABLE_AVX2 AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64|i[3-6]86)$"
+   AND NOT CMAKE_GENERATOR_PLATFORM MATCHES "[Aa][Rr][Mm]")
+    target_sources(particles PRIVATE src/update_avx2.cpp)
+    target_compile_definitions(particles PRIVATE PARTICLES_HAS_AVX2=1)
+    if(MSVC)
+        set_source_files_properties(src/update_avx2.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX2;/GL-")
+    else()
+        set_source_files_properties(src/update_avx2.cpp PROPERTIES COMPILE_OPTIONS "-mavx2;-mno-fma;-fno-lto")
+    endif()
+endif()
 
 add_executable(particles_demo src/main.cpp)
 target_link_libraries(particles_demo PRIVATE particles::particles)

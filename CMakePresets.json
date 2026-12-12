@@ -33,11 +33,11 @@
     },
     {
       "name": "release",
-      "displayName": "Release -O3 -march=native",
+      "displayName": "Release (portable baseline + runtime SIMD selection)",
       "inherits": "base",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
-        "PARTICLES_NATIVE": "ON"
+        "PARTICLES_NATIVE": "OFF"
       }
     }
   ],

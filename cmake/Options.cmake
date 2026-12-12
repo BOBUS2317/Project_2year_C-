@@ -21,8 +21,13 @@ function(particles_set_warnings target)
     endif()
 endfunction()
 
-# Флаги, которые должны дойти до каждого потребителя библиотеки, — INTERFACE.
+# Флаги для библиотеки и её потребителей. Одинаковая FP-семантика обоих ядер.
 function(particles_apply_options target)
+    if(MSVC)
+        target_compile_options(${target} PUBLIC /fp:precise)
+    else()
+        target_compile_options(${target} PUBLIC -ffp-contract=off)
+    endif()
     if(PARTICLES_SANITIZE)
         if(MINGW OR MSVC)
             # MinGW не поставляет libasan; MSVC не поддерживает эту пару флагов.
@@ -32,8 +37,8 @@ function(particles_apply_options target)
         endif()
         set(_san -fsanitize=address,undefined -fno-omit-frame-pointer
                  -fno-sanitize-recover=undefined)  # UB = падение теста, а не строка в логе
-        target_compile_options(${target} INTERFACE ${_san})
-        target_link_options(${target} INTERFACE ${_san})
+        target_compile_options(${target} PUBLIC ${_san})
+        target_link_options(${target} PUBLIC ${_san})
     endif()
 
     if(PARTICLES_NATIVE)
@@ -41,12 +46,12 @@ function(particles_apply_options target)
             message(FATAL_ERROR
                 "PARTICLES_NATIVE requires GCC/Clang; leave it OFF for portable MSVC builds.")
         endif()
-        target_compile_options(${target} INTERFACE -march=native)
+        target_compile_options(${target} PUBLIC -march=native)
     endif()
 
     if(MINGW)
         # Статический рантайм: .exe запускается без DLL из msys64/mingw64/bin
         # в PATH. Иначе gtest_discover_tests падает, запуская тест при сборке.
-        target_link_options(${target} INTERFACE -static)
+        target_link_options(${target} PUBLIC -static)
     endif()
 endfunction()

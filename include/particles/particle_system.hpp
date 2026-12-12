@@ -1,7 +1,7 @@
 #pragma once
 
 #include <particles/particle_pool.hpp>
-#include <particles/scalar_update.hpp>
+#include <particles/update_backend.hpp>
 
 namespace particles {
 
@@ -20,8 +20,10 @@ class ParticleSystem {
     }
 
 public:
-    explicit ParticleSystem(std::size_t capacity, UpdateConfig config = kDefaultUpdateConfig)
-        : config_(validated(config)), pool_(capacity) {}
+    explicit ParticleSystem(std::size_t capacity, UpdateConfig config = kDefaultUpdateConfig,
+                            UpdateBackend backend = UpdateBackend::automatic)
+        : config_(validated(config)), backend_(select_backend(backend)),
+          updater_(detail::block_updater(backend_)), pool_(capacity) {}
     ParticleSystem(const ParticleSystem&) = delete;
     ParticleSystem& operator=(const ParticleSystem&) = delete;
     ParticleSystem(ParticleSystem&&) noexcept = default;
@@ -42,7 +44,25 @@ public:
     [[nodiscard]] const UpdateConfig& update_config() const noexcept { return config_; }
     void set_update_config(UpdateConfig config) { config_ = validated(config); }
 
+    [[nodiscard]] UpdateBackend backend() const noexcept { return backend_; }
+    void set_backend(UpdateBackend backend) {
+        const auto selected = select_backend(backend);
+        const auto updater = detail::block_updater(selected);
+        backend_ = selected;
+        updater_ = updater;
+    }
+    [[nodiscard]] StepStats update(float dt) { return update_with(dt, updater_); }
+
     [[nodiscard]] StepStats update_scalar(float dt) {
+        return update_with(dt, &scalar_kernel);
+    }
+
+private:
+    static detail::ScalarBlockResult scalar_kernel(ParticleBlock& block,
+                                                  const UpdateConfig& config, float dt) noexcept {
+        return detail::update_scalar_block(block, config, dt);
+    }
+    [[nodiscard]] StepStats update_with(float dt, detail::BlockUpdater updater) {
         if (!detail::finite(dt) || dt < 0.0f) {
             throw std::invalid_argument("Particle time step must be finite and nonnegative");
         }
@@ -55,7 +75,7 @@ public:
             auto& block = *it;
             ++it; // retain может удалить текущий блок из active.
             stats.updated += alive_lane_count(block);
-            const auto result = detail::update_scalar_block(block, config_, dt);
+            const auto result = updater(block, config_, dt);
             state.retain(index, result.survivors);
             stats.expired += result.expired;
             stats.numerical_failures += result.numerical_failures;
@@ -63,8 +83,9 @@ public:
         return stats;
     }
 
-private:
     UpdateConfig config_;
+    UpdateBackend backend_;
+    detail::BlockUpdater updater_;
     ParticlePool pool_;
 };
 
