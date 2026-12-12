@@ -43,7 +43,8 @@ bool detect_avx2() noexcept {
     __asm__ volatile ("xgetbv" : "=a"(low), "=d"(high) : "c"(0));
     xcr0 = (static_cast<std::uint64_t>(high) << 32u) | low;
 #endif
-    return detail::can_use_avx2({avx, (ebx7 & (1u << 5u)) != 0, osxsave, xcr0});
+    return detail::can_use_avx2({avx, (ebx7 & (1u << 5u)) != 0, osxsave,
+                                (ecx & (1u << 23u)) != 0, xcr0});
 #else
     return false;
 #endif
@@ -74,6 +75,11 @@ UpdateBackend select_backend(UpdateBackend requested) {
 }
 
 namespace detail {
+ScalarBlockResult update_scalar_selected(ParticleBlock& block, const UpdateConfig& config,
+                                         float dt, LaneMask selected) noexcept {
+    return update_scalar_block(block, config, dt, selected);
+}
+
 #if defined(PARTICLES_HAS_AVX2)
 ScalarBlockResult update_avx2_block(ParticleBlock&, const UpdateConfig&, float) noexcept;
 #endif

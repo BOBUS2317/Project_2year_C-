@@ -104,8 +104,9 @@ class ParticlePool {
         std::size_t retain(Index index, LaneMask survivors) noexcept {
             auto& block = *leases[index];
             const auto removed = static_cast<LaneMask>(block.alive_mask & ~survivors);
+            // Обычный шаг без смертей: подсчёт битов и синхронизация не нужны.
+            if (removed == 0) { return 0; }
             const auto count = static_cast<std::size_t>(std::popcount(static_cast<unsigned>(removed)));
-            if (count == 0) { return 0; }
             set_alive_mask(block, static_cast<LaneMask>(block.alive_mask & survivors));
             for (std::size_t lane = 0; lane < kParticleLanes; ++lane) {
                 if ((static_cast<unsigned>(removed) & (1u << lane)) != 0) {

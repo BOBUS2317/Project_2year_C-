@@ -41,13 +41,14 @@ Particle sample(float life = 2.0f) {
 }
 
 TEST(UpdateBackend, RequiresBothProcessorAndOperatingSystemSupport) {
-    EXPECT_TRUE(detail::can_use_avx2({true, true, true, 6}));
-    EXPECT_TRUE(detail::can_use_avx2({true, true, true, 0xff}));
-    EXPECT_FALSE(detail::can_use_avx2({false, true, true, 6}));
-    EXPECT_FALSE(detail::can_use_avx2({true, false, true, 6}));
-    EXPECT_FALSE(detail::can_use_avx2({true, true, false, 6}));
+    EXPECT_TRUE(detail::can_use_avx2({true, true, true, true, 6}));
+    EXPECT_TRUE(detail::can_use_avx2({true, true, true, true, 0xff}));
+    EXPECT_FALSE(detail::can_use_avx2({false, true, true, true, 6}));
+    EXPECT_FALSE(detail::can_use_avx2({true, false, true, true, 6}));
+    EXPECT_FALSE(detail::can_use_avx2({true, true, false, true, 6}));
+    EXPECT_FALSE(detail::can_use_avx2({true, true, true, false, 6}));
     for (std::uint64_t state : {0u, 2u, 4u}) {
-        EXPECT_FALSE(detail::can_use_avx2({true, true, true, state}));
+        EXPECT_FALSE(detail::can_use_avx2({true, true, true, true, state}));
     }
 }
 

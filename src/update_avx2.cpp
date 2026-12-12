@@ -30,7 +30,7 @@ void color(BlockArray& destination, const BlockArray& initial, float final,
 // только после проверки CPU и сохранения XMM/YMM операционной системой.
 ScalarBlockResult update_avx2_block(ParticleBlock& block, const UpdateConfig& config, float dt) noexcept {
     if (dt == 0.0f || block.alive_mask != 255 || block.valid_mask != 255) {
-        return update_scalar_block(block, config, dt);
+        return update_scalar_selected(block, config, dt, 255);
     }
     ScalarBlockResult result{255};
     const auto zero = _mm256_setzero_pd();
@@ -56,7 +56,7 @@ ScalarBlockResult update_avx2_block(ParticleBlock& block, const UpdateConfig& co
         if (_mm256_movemask_pd(valid) != 15) {
             // Редкая численная ошибка: тот же атомарный commit отдельной дорожки,
             // что в эталоне. Другая половина блока не обновляется повторно.
-            const auto fallback = update_scalar_block(block, config, dt, selected);
+            const auto fallback = update_scalar_selected(block, config, dt, selected);
             result.survivors = static_cast<LaneMask>((result.survivors & ~selected) | fallback.survivors);
             result.expired += fallback.expired;
             result.numerical_failures += fallback.numerical_failures;
@@ -78,8 +78,10 @@ ScalarBlockResult update_avx2_block(ParticleBlock& block, const UpdateConfig& co
         color(block.color_a, block.initial_color_a, config.end_color.a, offset, age);
         const auto expired = static_cast<unsigned>(_mm_movemask_ps(
             _mm_cmpeq_ps(_mm_load_ps(block.lifetime.data() + offset), _mm_setzero_ps())));
-        result.survivors = static_cast<LaneMask>(result.survivors & ~(expired << offset));
-        result.expired += static_cast<std::size_t>(std::popcount(expired));
+        if (expired != 0) {
+            result.survivors = static_cast<LaneMask>(result.survivors & ~(expired << offset));
+            result.expired += static_cast<std::size_t>(std::popcount(expired));
+        }
     }
     return result;
 }

@@ -18,15 +18,19 @@ struct X86AvxState {
     bool avx;
     bool avx2;
     bool osxsave;
+    bool popcnt;
     std::uint64_t xcr0;
 };
 
 [[nodiscard]] constexpr bool can_use_avx2(X86AvxState state) noexcept {
-    return state.avx && state.avx2 && state.osxsave && (state.xcr0 & 6u) == 6u;
+    return state.avx && state.avx2 && state.osxsave && state.popcnt && (state.xcr0 & 6u) == 6u;
 }
 
 using BlockUpdater = ScalarBlockResult (*)(ParticleBlock&, const UpdateConfig&, float) noexcept;
 [[nodiscard]] BlockUpdater block_updater(UpdateBackend selected);
+// Определение только в baseline translation unit: AVX2-файл не должен
+// создавать одноимённый COMDAT экземпляра скалярного шаблона с AVX-флагами.
+ScalarBlockResult update_scalar_selected(ParticleBlock&, const UpdateConfig&, float, LaneMask) noexcept;
 
 } // namespace detail
 } // namespace particles
