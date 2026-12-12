@@ -5,7 +5,8 @@
 # Предупреждения — PRIVATE: не протекают к тем, кто линкуется с целью.
 function(particles_set_warnings target)
     if(MSVC)
-        target_compile_options(${target} PRIVATE /W4 /permissive- /utf-8 /Zc:__cplusplus)
+        # alignas намеренно добавляет padding в SIMD-layout и тестовых типах.
+        target_compile_options(${target} PRIVATE /W4 /permissive- /utf-8 /Zc:__cplusplus /wd4324)
         if(PARTICLES_WARNINGS_AS_ERRORS)
             target_compile_options(${target} PRIVATE /WX)
         endif()
