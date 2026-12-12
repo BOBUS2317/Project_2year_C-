@@ -100,6 +100,10 @@ public:
     using pointer = std::unique_ptr<T, Deleter>;
 
     explicit PoolAllocator(std::size_t capacity) {
+        // Отклоняем переполнение до создания State и его control block.
+        if (capacity > AlignedAllocator<Slot, Alignment>{}.max_size()) {
+            throw std::bad_array_new_length{};
+        }
         // Пустой пул не создаёт даже control block shared_ptr.
         if (capacity != 0) {
             state_ = std::make_shared<State>(capacity);

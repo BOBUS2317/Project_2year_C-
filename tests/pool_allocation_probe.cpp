@@ -19,17 +19,26 @@
 #include <malloc.h>
 #endif
 
+// Не даём оптимизатору сворачивать перехват в malloc/free в вызывающем коде:
+// это сохраняет границу измерения и исключает ложный mismatched-new-delete.
+#ifdef _MSC_VER
+#define PARTICLES_PROBE_NOINLINE __declspec(noinline)
+#else
+#define PARTICLES_PROBE_NOINLINE __attribute__((noinline))
+#endif
+
 namespace {
 bool measuring = false;
-std::size_t allocations = 0;
-std::size_t deallocations = 0;
+// Измерительные чтения/сбросы должны оставаться наблюдаемыми и при -O3.
+volatile std::size_t allocations = 0;
+volatile std::size_t deallocations = 0;
 bool fail_next_allocation = false;
 struct ProbeBlock {
     particles::IntrusiveHook active;
     particles::IntrusiveHook available;
 };
 void free_aligned(void* p) noexcept {
-    if (measuring && p != nullptr) ++deallocations;
+    if (measuring && p != nullptr) deallocations = deallocations + 1;
 #ifdef _MSC_VER
     _aligned_free(p);
 #else
@@ -37,19 +46,19 @@ void free_aligned(void* p) noexcept {
 #endif
 }
 }
-void* operator new(std::size_t bytes) {
-    if (measuring) ++allocations;
+PARTICLES_PROBE_NOINLINE void* operator new(std::size_t bytes) {
+    if (measuring) allocations = allocations + 1;
     if (std::exchange(fail_next_allocation, false)) throw std::bad_alloc{};
     if (void* p = std::malloc(bytes == 0 ? 1 : bytes)) return p;
     throw std::bad_alloc{};
 }
 void operator delete(void* p) noexcept {
-    if (measuring && p != nullptr) ++deallocations;
+    if (measuring && p != nullptr) deallocations = deallocations + 1;
     std::free(p);
 }
 void operator delete(void* p, std::size_t) noexcept { ::operator delete(p); }
-void* operator new(std::size_t bytes, std::align_val_t align) {
-    if (measuring) ++allocations;
+PARTICLES_PROBE_NOINLINE void* operator new(std::size_t bytes, std::align_val_t align) {
+    if (measuring) allocations = allocations + 1;
     if (std::exchange(fail_next_allocation, false)) throw std::bad_alloc{};
     const auto a = static_cast<std::size_t>(align);
     if (bytes > std::numeric_limits<std::size_t>::max() - (a - 1)) {
@@ -65,10 +74,10 @@ void* operator new(std::size_t bytes, std::align_val_t align) {
 }
 void operator delete(void* p, std::align_val_t) noexcept { free_aligned(p); }
 void operator delete(void* p, std::size_t, std::align_val_t) noexcept { free_aligned(p); }
-void* operator new[](std::size_t n) { return ::operator new(n); }
+PARTICLES_PROBE_NOINLINE void* operator new[](std::size_t n) { return ::operator new(n); }
 void operator delete[](void* p) noexcept { ::operator delete(p); }
 void operator delete[](void* p, std::size_t) noexcept { ::operator delete(p); }
-void* operator new[](std::size_t n, std::align_val_t a) { return ::operator new(n, a); }
+PARTICLES_PROBE_NOINLINE void* operator new[](std::size_t n, std::align_val_t a) { return ::operator new(n, a); }
 void operator delete[](void* p, std::align_val_t a) noexcept { ::operator delete(p, a); }
 void operator delete[](void* p, std::size_t, std::align_val_t a) noexcept { ::operator delete(p, a); }
 int main() {
