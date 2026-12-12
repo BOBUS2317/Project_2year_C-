@@ -11,6 +11,7 @@ add_executable(particles_tests
     particle_pool_test.cpp
     particle_vector_test.cpp
     pool_allocator_test.cpp
+    pool_stl_allocator_test.cpp
     scalar_update_test.cpp
     simd_update_test.cpp
     smart_ptr_test.cpp

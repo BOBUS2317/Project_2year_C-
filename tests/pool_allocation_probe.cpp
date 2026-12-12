@@ -8,6 +8,7 @@
 #include <particles/particle_pool.hpp>
 #include <particles/particle_system.hpp>
 #include <particles/effect_presets.hpp>
+#include <particles/pool_stl_allocator.hpp>
 #include <array>
 #include <particles/particle.hpp>
 #include <cstdlib>
@@ -224,6 +225,63 @@ int main() {
         if (!smoke.pool().validate_invariants() || !sparks.pool().validate_invariants()) return 17;
     }
     const auto update_allocations = allocations;
+    allocations = 0;
+    particles::PoolResource stl_pool{1000, 16 * sizeof(int)};
+    particles::PoolSTLAllocator<int> stl_allocator{stl_pool};
+    const auto stl_pool_setup = allocations;
+    allocations = 0;
+    std::array<int*, 1000> arrays{};
+    const auto array_batches = [&arrays](auto& array_allocator, auto reset) {
+        for (int cycle = 0; cycle < 1000; ++cycle) {
+            for (auto& pointer : arrays) {
+                pointer = array_allocator.allocate(16);
+                std::construct_at(pointer, cycle);
+                std::construct_at(pointer + 15, cycle + 1);
+            }
+            for (auto* pointer : arrays) {
+                if (pointer[15] != cycle + 1) return false;
+                std::destroy_at(pointer);
+                std::destroy_at(pointer + 15);
+                array_allocator.deallocate(pointer, 16);
+            }
+            if (!reset()) return false;
+        }
+        return true;
+    };
+    if (!array_batches(stl_allocator, [] { return true; })) return 18;
+    const auto stl_pool_allocations = allocations;
+    allocations = 0;
+    particles::Arena batch_arena{1000 * 16 * sizeof(int)};
+    particles::ArenaAllocator<int> batch_allocator{batch_arena};
+    const auto batch_arena_setup = allocations;
+    allocations = 0;
+    if (!array_batches(batch_allocator, [&] { return batch_arena.try_reset(); })) return 21;
+    const auto batch_arena_allocations = allocations;
+    allocations = 0;
+    particles::PoolResource vector_pool{3, 4096};
+    const auto pool_vector_setup = allocations;
+    allocations = 0;
+    for (int cycle = 0; cycle < 1000; ++cycle) {
+        particles::ParticleVector<int, particles::PoolSTLAllocator<int>> data{
+            particles::PoolSTLAllocator<int>{vector_pool}};
+        for (int i = 0; i < 1000; ++i) { data.push_back(i); }
+        if (data.size() != 1000 || data[999] != 999) return 19;
+    }
+    const auto pool_vector_allocations = allocations;
+    allocations = 0;
+    std::allocator<int> standard_allocator;
+    for (std::size_t i = 0; i < arrays.size(); ++i) {
+        arrays[i] = standard_allocator.allocate(16);
+        std::construct_at(arrays[i], static_cast<int>(i));
+    }
+    int total = 0;
+    for (auto* pointer : arrays) {
+        total += *pointer;
+        std::destroy_at(pointer);
+        standard_allocator.deallocate(pointer, 16);
+    }
+    if (total != 499500) return 20;
+    const auto standard_batch_allocations = allocations;
     measuring = false;
     std::printf("Pool setup: %zu; acquire/release allocations: %zu\n", setup, pool_allocations);
     std::printf("Arena setup: %zu; allocate/deallocate/reset allocations: %zu\n",
@@ -241,6 +299,14 @@ int main() {
                 particle_pool_setup, particle_pool_allocations);
     std::printf("Two effects setup: %zu; spawn/scalar-or-selected-update/clear allocations: %zu\n",
                 update_setup, update_allocations);
+    std::printf("STL pool setup: %zu; 1000 batches of 1000 arrays allocations: %zu\n",
+                stl_pool_setup, stl_pool_allocations);
+    std::printf("Batch arena setup: %zu; 1000 batches of 1000 arrays allocations: %zu\n",
+                batch_arena_setup, batch_arena_allocations);
+    std::printf("Pool vector setup: %zu; 1000 growing vectors allocations: %zu\n",
+                pool_vector_setup, pool_vector_allocations);
+    std::printf("std::allocator operator new calls for one batch of 1000 arrays: %zu\n",
+                standard_batch_allocations);
     return setup > 0 && pool_allocations == 0 && pool.available() == 3
         && arena_setup > 0 && arena_allocations == 0
         && vector_setup > 0 && vector_allocations == 0 && values.size() == 64
@@ -248,5 +314,9 @@ int main() {
         && shared_setup == 1 && shared_cycle_allocations == 0
         && control_frees == 1 && allocation_failed && calls == 1
         && block_allocations == 0 && particle_pool_setup > 0 && particle_pool_allocations == 0
-        && update_setup > 0 && update_allocations == 0 ? 0 : 1;
+        && update_setup > 0 && update_allocations == 0
+        && stl_pool_setup > 0 && stl_pool_allocations == 0 && stl_pool.available_blocks() == 1000
+        && batch_arena_setup > 0 && batch_arena_allocations == 0
+        && pool_vector_setup > 0 && pool_vector_allocations == 0 && vector_pool.available_blocks() == 3
+        && standard_batch_allocations == 1000 ? 0 : 1;
 }
