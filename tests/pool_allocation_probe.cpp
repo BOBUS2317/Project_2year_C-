@@ -15,7 +15,7 @@
 #include <new>
 #include <cstddef>
 #include <limits>
-#ifdef _MSC_VER
+#ifdef _WIN32
 #include <malloc.h>
 #endif
 
@@ -39,7 +39,7 @@ struct ProbeBlock {
 };
 void free_aligned(void* p) noexcept {
     if (measuring && p != nullptr) deallocations = deallocations + 1;
-#ifdef _MSC_VER
+#ifdef _WIN32
     _aligned_free(p);
 #else
     std::free(p);
@@ -65,7 +65,7 @@ PARTICLES_PROBE_NOINLINE void* operator new(std::size_t bytes, std::align_val_t 
         throw std::bad_alloc{};
     }
     const auto size = bytes == 0 ? a : ((bytes + a - 1) / a) * a;
-#ifdef _MSC_VER
+#ifdef _WIN32
     if (void* p = _aligned_malloc(size, a)) return p;
 #else
     if (void* p = std::aligned_alloc(a, size)) return p;

@@ -554,7 +554,11 @@ ctest --test-dir build/conan-build --output-on-failure --no-tests=error
 ```
 
 `conan profile detect` нужен один раз, если профиль ещё не создан. Проверьте
-указанный в нём компилятор. Для Debug передайте `-s build_type=Debug` и
+указанный в нём компилятор. На Windows с MSVC добавьте к `conan install`
+`-c tools.cmake.cmaketoolchain:generator=Ninja`, чтобы зависимости также
+собирались через Ninja и не требовали генератора Visual Studio от более новой
+версии CMake. Ninja должен быть доступен в PATH.
+Для Debug передайте `-s build_type=Debug` и
 `-DCMAKE_BUILD_TYPE=Debug`, используя отдельные каталоги зависимостей и сборки.
 Не меняйте способ получения зависимостей внутри уже настроенного каталога.
 
