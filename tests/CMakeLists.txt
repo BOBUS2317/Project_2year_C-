@@ -5,10 +5,12 @@ add_executable(particles_tests
     aligned_memory_test.cpp
     arena_allocator_test.cpp
     initial_state_test.cpp
+    image_test.cpp
     intrusive_list_test.cpp
     particle_test.cpp
     particle_block_test.cpp
     particle_pool_test.cpp
+    particle_renderer_test.cpp
     particle_handle_hash_test.cpp
     particle_vector_test.cpp
     pool_allocator_test.cpp
@@ -33,3 +35,10 @@ add_executable(particles_pool_allocation_probe pool_allocation_probe.cpp)
 target_link_libraries(particles_pool_allocation_probe PRIVATE particles::particles)
 particles_set_warnings(particles_pool_allocation_probe)
 add_test(NAME Memory.NoAllocationsAfterSetup COMMAND particles_pool_allocation_probe)
+
+add_test(NAME Render.ExportSequence COMMAND ${CMAKE_COMMAND}
+    -DRENDER_EXECUTABLE=$<TARGET_FILE:particles_render>
+    -DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}
+    -P ${CMAKE_CURRENT_SOURCE_DIR}/render_smoke.cmake)
+add_test(NAME Render.RejectInvalidArguments COMMAND particles_render --frames invalid)
+set_tests_properties(Render.RejectInvalidArguments PROPERTIES WILL_FAIL TRUE)

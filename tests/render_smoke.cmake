@@ -1,0 +1,33 @@
+string(RANDOM LENGTH 16 ALPHABET 0123456789abcdef suffix)
+set(output "${TEST_ROOT}/render-smoke-${suffix}")
+if(EXISTS "${output}")
+    message(FATAL_ERROR "Test directory collision")
+endif()
+execute_process(COMMAND "${RENDER_EXECUTABLE}" --output "${output}" --frames 2
+    --width 64 --height 48 --fps 4 --particles 10000 --backend scalar
+    RESULT_VARIABLE status OUTPUT_VARIABLE log ERROR_VARIABLE errors)
+if(NOT "${status}" STREQUAL "0")
+    message(FATAL_ERROR "Export failed: ${log} ${errors}")
+endif()
+foreach(effect smoke sparks)
+    foreach(frame 0000 0001)
+        set(file "${output}/${effect}_${frame}.bmp")
+        if(NOT EXISTS "${file}")
+            message(FATAL_ERROR "Missing frame ${file}")
+        endif()
+        file(SIZE "${file}" bytes)
+        file(READ "${file}" magic LIMIT 2 HEX)
+        if(NOT bytes EQUAL 9270 OR NOT magic STREQUAL "424d")
+            message(FATAL_ERROR "Invalid BMP size or signature")
+        endif()
+    endforeach()
+endforeach()
+file(SHA256 "${output}/smoke_0000.bmp" original)
+execute_process(COMMAND "${RENDER_EXECUTABLE}" --output "${output}" --frames 2
+    --width 64 --height 48 --fps 4 --particles 10000 --backend scalar
+    RESULT_VARIABLE repeated OUTPUT_QUIET ERROR_QUIET)
+file(SHA256 "${output}/smoke_0000.bmp" preserved)
+if(NOT "${repeated}" STREQUAL "1" OR NOT original STREQUAL preserved)
+    message(FATAL_ERROR "Existing frames were not protected")
+endif()
+file(REMOVE_RECURSE "${output}") # Только уникальная папка, созданная этим тестом.

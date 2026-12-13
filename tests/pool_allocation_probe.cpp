@@ -9,6 +9,7 @@
 #include <particles/particle_system.hpp>
 #include <particles/effect_presets.hpp>
 #include <particles/pool_stl_allocator.hpp>
+#include <particles/particle_renderer.hpp>
 #include <array>
 #include <particles/particle.hpp>
 #include <cstdlib>
@@ -282,6 +283,27 @@ int main() {
     }
     if (total != 499500) return 20;
     const auto standard_batch_allocations = allocations;
+    allocations = 0;
+    particles::ParticlePool visual_pool{65};
+    for (int i = 0; i < 65; ++i) {
+        if (!visual_pool.spawn_from_table(cursor)) return 22;
+    }
+    particles::suik::Image canvas{32, 24};
+    const auto render_setup = allocations;
+    allocations = 0;
+    for (int cycle = 0; cycle < 1000; ++cycle) {
+        const auto stats = particles::render_particles(visual_pool, canvas);
+        if (stats.submitted != 65 || stats.drawn != 65) return 22;
+    }
+    const auto render_allocations = allocations;
+    particles::suik::Image source_image{3, 2, {1, 2, 3, 4}};
+    particles::suik::Image target_image{1, 1, {9, 8, 7, 6}};
+    fail_next_allocation = true;
+    bool image_copy_failed = false;
+    try { target_image = source_image; }
+    catch (const std::bad_alloc&) { image_copy_failed = true; }
+    if (!image_copy_failed || target_image.width() != 1 || target_image.height() != 1
+        || target_image.at(0, 0) != particles::suik::Pixel{9, 8, 7, 6}) return 23;
     measuring = false;
     std::printf("Pool setup: %zu; acquire/release allocations: %zu\n", setup, pool_allocations);
     std::printf("Arena setup: %zu; allocate/deallocate/reset allocations: %zu\n",
@@ -307,6 +329,8 @@ int main() {
                 pool_vector_setup, pool_vector_allocations);
     std::printf("std::allocator operator new calls for one batch of 1000 arrays: %zu\n",
                 standard_batch_allocations);
+    std::printf("Renderer setup: %zu; 1000 renders allocations: %zu; image copy rollback: %s\n",
+                render_setup, render_allocations, image_copy_failed ? "yes" : "no");
     return setup > 0 && pool_allocations == 0 && pool.available() == 3
         && arena_setup > 0 && arena_allocations == 0
         && vector_setup > 0 && vector_allocations == 0 && values.size() == 64
@@ -318,5 +342,6 @@ int main() {
         && stl_pool_setup > 0 && stl_pool_allocations == 0 && stl_pool.available_blocks() == 1000
         && batch_arena_setup > 0 && batch_arena_allocations == 0
         && pool_vector_setup > 0 && pool_vector_allocations == 0 && vector_pool.available_blocks() == 3
-        && standard_batch_allocations == 1000 ? 0 : 1;
+        && standard_batch_allocations == 1000
+        && render_setup > 0 && render_allocations == 0 ? 0 : 1;
 }
