@@ -646,7 +646,7 @@ ThreadSanitizer (GCC 16), без сообщений о гонках данных
 `__COUNTER__` (`-Wc2y-extensions` вместе с его `-pedantic-errors`). Для проверки
 движка этим компилятором можно отключить бенчмарк через
 `-DPARTICLES_BUILD_BENCH=OFF`. Совместимость самого бенчмарка с Clang 23
-пока не подтверждена; в CI используется Clang 18.
+пока не подтверждена; начиная с блока 9 в CI используется Clang 19.
 
 ## SIMD и выбор ядра
 
@@ -903,3 +903,8 @@ RenderStats считает submitted/drawn/culled частицы и pixel_blends
 ```
 
 Низкоуровневые классы сохранены для учебных тестов и измерений.
+
+Для публичного API нужна реализация C++23 `std::expected`: GCC13+ либо
+Clang19+ с libstdc++13+, либо современный MSVC/STL. CMake проверяет реальную
+компиляцию этого типа до загрузки зависимостей. Clang18 с libstdc++ не подходит;
+причина изменения описана в [release notes Clang19](https://releases.llvm.org/19.1.0/tools/clang/docs/ReleaseNotes.html).

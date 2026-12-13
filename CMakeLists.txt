@@ -22,6 +22,15 @@ set_property(CACHE PARTICLES_DEPENDENCY_PROVIDER PROPERTY STRINGS FETCHCONTENT C
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(Options)
+include(CheckCXXSourceCompiles)
+check_cxx_source_compiles("#include <expected>
+int main() { std::expected<int, int> value(1); return value.value() - 1; }"
+    PARTICLES_HAS_STD_EXPECTED)
+if(NOT PARTICLES_HAS_STD_EXPECTED)
+    message(FATAL_ERROR
+        "C++23 std::expected is required. Use GCC 13+, Clang 19+ with libstdc++ 13+, "
+        "or a recent MSVC/STL. Check the compiler AND its standard library.")
+endif()
 include(Dependencies)
 find_package(Threads REQUIRED)
 
