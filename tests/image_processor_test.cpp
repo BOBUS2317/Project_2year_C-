@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <thread>
+#include <utility>
 
 namespace {
 using namespace particles::suik;
@@ -162,5 +164,128 @@ TEST(ImageProcessing, BlendingAgreesWithIndependentFloatingPointReference) {
             }
         }
     }
+}
+
+Image patterned(std::uint32_t width, std::uint32_t height) {
+    Image image(width, height);
+    std::uint32_t state = 0x12345678;
+    for (auto& pixel : image.pixels()) {
+        state = state * 1664525u + 1013904223u;
+        pixel = {static_cast<std::uint8_t>(state), static_cast<std::uint8_t>(state >> 8),
+                 static_cast<std::uint8_t>(state >> 16), static_cast<std::uint8_t>(state >> 24)};
+    }
+    return image;
+}
+
+void expect_equal(const Image& actual, const Image& expected) {
+    ASSERT_EQ(actual.width(), expected.width());
+    ASSERT_EQ(actual.height(), expected.height());
+    EXPECT_TRUE(std::equal(actual.pixels().begin(), actual.pixels().end(), expected.pixels().begin()));
+}
+
+TEST(ParallelImageProcessing, AllOperationsMatchSerialOnOddAndTinyImages) {
+    for (std::size_t count : {1u, 2u, 4u, 8u, 16u}) {
+        ImageProcessor processor(count);
+        EXPECT_EQ(processor.thread_count(), count);
+        for (std::uint32_t height : {1u, 3u, 17u, 67u}) {
+            const auto original = patterned(103, height);
+            const auto layer = patterned(79, height);
+            for (int iteration = 0; iteration < 10; ++iteration) {
+                auto expected = original;
+                auto actual = original;
+                const int offset = iteration * 37 - 160;
+                adjust_brightness(expected, offset);
+                processor.adjust_brightness(actual, offset);
+                expect_equal(actual, expected);
+                tint(expected, {1.5, 0.25, 1});
+                processor.tint(actual, {1.5, 0.25, 1});
+                expect_equal(actual, expected);
+                const std::int64_t x = iteration * 13 - 60;
+                const std::int64_t y = iteration - 5;
+                overlay(expected, layer, x, y, 0.37);
+                processor.overlay(actual, layer, x, y, 0.37);
+                expect_equal(actual, expected);
+            }
+            expect_equal(layer, patterned(79, height));
+        }
+    }
+}
+
+TEST(ParallelImageProcessing, SelfOverlayMatchesSnapshotWithCrossStripeShift) {
+    ImageProcessor processor(8);
+    for (std::int64_t offset : {-3, 0, 3}) {
+        auto actual = patterned(23, 19);
+        auto expected = actual;
+        const auto source = actual;
+        overlay(expected, source, offset, offset, 0.73);
+        processor.overlay(actual, actual, offset, offset, 0.73);
+        expect_equal(actual, expected);
+    }
+}
+
+TEST(ParallelImageProcessing, RejectsInvalidArgumentsAndRemainsUsable) {
+    EXPECT_THROW((void)ImageProcessor{0}, std::invalid_argument);
+    EXPECT_THROW((void)ImageProcessor{65}, std::invalid_argument);
+    EXPECT_THROW((void)ImageProcessor{std::numeric_limits<std::size_t>::max()}, std::invalid_argument);
+    ImageProcessor processor(4);
+    Image image(1, 1, {12, 34, 56, 78});
+    EXPECT_THROW(processor.adjust_brightness(image, 256), std::invalid_argument);
+    EXPECT_THROW(processor.tint(image, {1, -1, 1}), std::invalid_argument);
+    EXPECT_THROW(processor.overlay(image, image, 0, 0, 2), std::invalid_argument);
+    EXPECT_EQ(image.at(0, 0), (Pixel{12, 34, 56, 78}));
+    processor.adjust_brightness(image, 1);
+    EXPECT_EQ(image.at(0, 0), (Pixel{13, 35, 57, 78}));
+}
+
+TEST(ParallelImageProcessing, EmptyAndClippedJobsDoNotBreakPhases) {
+    ImageProcessor processor(8);
+    Image empty;
+    Image image(1, 1, {1, 2, 3, 4});
+    for (int i = 0; i < 50; ++i) {
+        processor.adjust_brightness(empty, 1);
+        processor.tint(empty, {});
+        processor.overlay(image, empty, 0, 0);
+        processor.overlay(image, image, std::numeric_limits<std::int64_t>::min(), 0);
+        processor.overlay(image, image, 0, 0, 0);
+        processor.adjust_brightness(image, 0);
+    }
+    EXPECT_EQ(image.at(0, 0), (Pixel{1, 2, 3, 4}));
+}
+
+TEST(ParallelImageProcessing, MoveTransfersWorkersAndJoinsOldTeam) {
+    ImageProcessor first(4);
+    ImageProcessor second(std::move(first));
+    EXPECT_EQ(first.thread_count(), 0u);
+    EXPECT_EQ(second.thread_count(), 4u);
+    Image image(1, 1, {1, 2, 3, 4});
+    EXPECT_THROW(first.adjust_brightness(image, 1), std::logic_error);
+    EXPECT_THROW(first.tint(image, {}), std::logic_error);
+    EXPECT_THROW(first.overlay(image, image, 0, 0), std::logic_error);
+    ImageProcessor third(2);
+    third = std::move(second);
+    EXPECT_EQ(second.thread_count(), 0u);
+    third.adjust_brightness(image, 1);
+    EXPECT_EQ(image.at(0, 0), (Pixel{2, 3, 4, 4}));
+}
+
+TEST(ParallelImageProcessing, IndependentTeamsCanRunConcurrentlyAndShutdown) {
+    Image a(31, 17, {1, 2, 3, 4});
+    Image b(31, 17, {5, 6, 7, 8});
+    {
+        std::jthread first([&] {
+            for (int cycle = 0; cycle < 10; ++cycle) {
+                ImageProcessor processor(4);
+                processor.adjust_brightness(a, 1);
+            }
+        });
+        std::jthread second([&] {
+            for (int cycle = 0; cycle < 10; ++cycle) {
+                ImageProcessor processor(2);
+                processor.adjust_brightness(b, 1);
+            }
+        });
+    }
+    EXPECT_EQ(a.at(0, 0), (Pixel{11, 12, 13, 4}));
+    EXPECT_EQ(b.at(30, 16), (Pixel{15, 16, 17, 8}));
 }
 } // namespace

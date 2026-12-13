@@ -109,3 +109,8 @@ taskset -c 2 ./build/linux-conan-release/bench/particles_bench --benchmark_filte
 [Сравнение ParticleVector/std::vector](container-comparison.md): 1000/10 000
 Particle, три одинаковых аллокатора, рост/заполнение с reserve/обход.
 Сохранены все 36 случаев, исходные повторы и ограничения из-за разброса.
+
+## Параллельная обработка изображений
+
+[Яркость, tint, overlay на 1/2/4/8 потоках](image-threads.md): 1024²/2048²,
+wall time, 7 чередующихся повторов, JSON, таблица, PNG/SVG и скрипт построения.

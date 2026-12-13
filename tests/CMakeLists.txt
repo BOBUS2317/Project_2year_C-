@@ -1,5 +1,4 @@
 include(GoogleTest)
-find_package(Threads REQUIRED)
 
 add_executable(particles_tests
     aligned_memory_test.cpp
@@ -29,7 +28,7 @@ particles_set_warnings(particles_tests)
 # Регистрирует каждый TEST() как отдельный тест CTest.
 # PRE_TEST: список тестов собирается при запуске ctest, а не при сборке —
 # сборка не падает, если .exe по какой-то причине не стартует.
-gtest_discover_tests(particles_tests DISCOVERY_MODE PRE_TEST)
+gtest_discover_tests(particles_tests DISCOVERY_MODE PRE_TEST PROPERTIES TIMEOUT 60)
 
 # Отдельный процесс с перехватом operator new для проверки отсутствия аллокаций.
 add_executable(particles_pool_allocation_probe pool_allocation_probe.cpp)
