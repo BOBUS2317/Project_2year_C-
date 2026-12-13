@@ -25,7 +25,8 @@ include(Options)
 include(Dependencies)
 
 # Детектор CPU компилируется без AVX; специализированное ядро — отдельно.
-add_library(particles STATIC src/update_backend.cpp src/suik_image.cpp src/particle_renderer.cpp)
+add_library(particles STATIC src/update_backend.cpp src/suik_image.cpp
+    src/particle_renderer.cpp src/image_processor.cpp)
 add_library(particles::particles ALIAS particles)
 target_include_directories(particles PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/include")

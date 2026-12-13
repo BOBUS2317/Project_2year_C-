@@ -6,6 +6,7 @@ add_executable(particles_tests
     arena_allocator_test.cpp
     initial_state_test.cpp
     image_test.cpp
+    image_processor_test.cpp
     intrusive_list_test.cpp
     particle_test.cpp
     particle_block_test.cpp
