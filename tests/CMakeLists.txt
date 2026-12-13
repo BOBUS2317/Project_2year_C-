@@ -43,3 +43,9 @@ add_test(NAME Render.ExportSequence COMMAND ${CMAKE_COMMAND}
     -P ${CMAKE_CURRENT_SOURCE_DIR}/render_smoke.cmake)
 add_test(NAME Render.RejectInvalidArguments COMMAND particles_render --frames invalid)
 set_tests_properties(Render.RejectInvalidArguments PROPERTIES WILL_FAIL TRUE)
+
+add_test(NAME CLI.EndToEnd COMMAND ${CMAKE_COMMAND}
+    -DCLI=$<TARGET_FILE:particles_cli>
+    -DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}
+    -P ${CMAKE_CURRENT_SOURCE_DIR}/cli_smoke.cmake)
+set_tests_properties(CLI.EndToEnd PROPERTIES TIMEOUT 120)

@@ -60,6 +60,10 @@ add_executable(particles_render src/render_main.cpp)
 target_link_libraries(particles_render PRIVATE particles_examples)
 particles_set_warnings(particles_render)
 
+add_executable(particles_cli src/cli.cpp)
+target_link_libraries(particles_cli PRIVATE particles_examples)
+particles_set_warnings(particles_cli)
+
 if(PARTICLES_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)

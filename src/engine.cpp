@@ -3,6 +3,7 @@
 #include <particles/particle_system.hpp>
 
 #include <utility>
+#include <type_traits>
 
 namespace particles {
 namespace {

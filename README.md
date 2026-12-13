@@ -13,7 +13,8 @@ Concepts для POD-типов и пул с выровненной память�
 Реализован блок 7: загрузчик/сохраняльщик BMP, общий рендерер и particles_render.
 Реализован блок 8: яркость, tint и наложение изображений, постоянная команда
 потоков с jthread/latch/barrier и сравнение скорости на 1/2/4/8 потоках.
-Финальный API/CLI ещё впереди.
+Реализован блок 9: фасад Engine с PIMPL/expected и общий particles_cli.
+Далее — контроль качества, покрытие и документы к защите.
 Учебные умные указатели вынесены отдельно в `particles/educational/smart_ptr.hpp`.
 
 ## Модель данных
@@ -634,7 +635,7 @@ Boost остаётся зависимостью демо и при выключ�
 целей. Сборка MSVC использует `/W4`, `/permissive-` и UTF-8; `PARTICLES_NATIVE`
 и совместный режим ASan/UBSan для неё должны оставаться выключенными.
 Наличие рецепта не закрывает остальные требования: clang-tidy, покрытие,
-финальный API ещё предстоит реализовать.
+финальное покрытие и инструменты проверки ещё предстоит завершить.
 
 После добавления визуализации: GCC 16 Release через FetchContent — 163 проверки;
 Clang 23 Debug с ASan/UBSan/LeakSanitizer, без бенчмарка — 163.
@@ -887,4 +888,18 @@ RenderStats считает submitted/drawn/culled частицы и pixel_blends
 
 [API, примеры и правила владения](docs/image-processing.md) ·
 [Измерения 1/2/4/8 потоков и график](bench/results/image-threads.md).
-Командная обработка BMP будет подключена в блоке общего CLI.
+Командная обработка BMP подключена в `particles_cli`.
+
+## Публичный API и общий CLI
+
+[Engine: PIMPL, expected, optional, владение](docs/public-api.md) ·
+[Команды simulate/render/brightness/tint/overlay](docs/cli.md).
+
+```sh
+./build/release/particles_cli --help
+./build/release/particles_cli simulate --effect sparks --particles 10000 --backend auto
+./build/release/particles_cli render --output out/frames --frames 24
+./build/release/particles_cli tint out/frames/smoke_0000.bmp out/tinted.bmp 1.2 0.8 0.5 --threads 4
+```
+
+Низкоуровневые классы сохранены для учебных тестов и измерений.
