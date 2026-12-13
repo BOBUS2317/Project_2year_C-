@@ -11,6 +11,7 @@
 #include <particles/pool_stl_allocator.hpp>
 #include <particles/particle_renderer.hpp>
 #include <particles/image_processor.hpp>
+#include <particles/engine.hpp>
 #include <array>
 #include <particles/particle.hpp>
 #include <cstdlib>
@@ -319,6 +320,9 @@ int main() {
     catch (const std::bad_alloc&) { self_overlay_failed = true; }
     if (!self_overlay_failed || source_image.at(0, 0) != original_pixel
         || source_image.at(1, 0) != original_pixel) return 24;
+    fail_next_allocation = true;
+    auto failed_engine = particles::Engine::create();
+    if (failed_engine || failed_engine.error().code != particles::ErrorCode::out_of_memory) return 25;
     measuring = false;
     std::printf("Pool setup: %zu; acquire/release allocations: %zu\n", setup, pool_allocations);
     std::printf("Arena setup: %zu; allocate/deallocate/reset allocations: %zu\n",

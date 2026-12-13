@@ -27,7 +27,7 @@ find_package(Threads REQUIRED)
 
 # Детектор CPU компилируется без AVX; специализированное ядро — отдельно.
 add_library(particles STATIC src/update_backend.cpp src/suik_image.cpp
-    src/particle_renderer.cpp src/image_processor.cpp)
+    src/particle_renderer.cpp src/image_processor.cpp src/engine.cpp)
 add_library(particles::particles ALIAS particles)
 target_include_directories(particles PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/include")
@@ -48,12 +48,16 @@ if(PARTICLES_ENABLE_AVX2 AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd6
     endif()
 endif()
 
-add_executable(particles_demo src/main.cpp)
-target_link_libraries(particles_demo PRIVATE particles::particles)
+add_library(particles_examples STATIC src/main.cpp src/render_demo.cpp)
+target_link_libraries(particles_examples PUBLIC particles::particles)
+particles_set_warnings(particles_examples)
+
+add_executable(particles_demo src/demo_main.cpp)
+target_link_libraries(particles_demo PRIVATE particles_examples)
 particles_set_warnings(particles_demo)
 
-add_executable(particles_render src/render_demo.cpp)
-target_link_libraries(particles_render PRIVATE particles::particles)
+add_executable(particles_render src/render_main.cpp)
+target_link_libraries(particles_render PRIVATE particles_examples)
 particles_set_warnings(particles_render)
 
 if(PARTICLES_BUILD_TESTS)

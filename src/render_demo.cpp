@@ -1,6 +1,6 @@
 #include <particles/effect_presets.hpp>
 #include <particles/particle_renderer.hpp>
-#include <particles/particle_system.hpp>
+#include <particles/engine.hpp>
 
 #include <charconv>
 #include <cmath>
@@ -11,6 +11,11 @@
 
 namespace {
 using namespace particles;
+template<class T>
+T checked(Result<T> value) {
+    if (!value) { throw std::runtime_error(value.error().message); }
+    return std::move(*value);
+}
 struct Options {
     std::filesystem::path output;
     std::uint32_t frames = 60, width = 480, height = 320, fps = 30, capacity = 10000;
@@ -67,22 +72,22 @@ Options parse(int argc, char** argv) {
 
 struct PreviewEffect {
     std::string_view name;
-    ParticleSystem system;
+    Engine system;
     std::span<const Particle> table;
     RenderConfig view;
     double rate, carry = 0;
     std::size_t cursor = 0;
     PreviewEffect(std::string_view label, const EffectPreset& preset, std::span<const Particle> states,
                   RenderConfig config, const Options& options)
-        : name(label), system(options.capacity, preset.update, options.backend), table(states), view(config),
+        : name(label), system(checked(Engine::create({options.capacity, preset.update, options.backend}))), table(states), view(config),
           rate(static_cast<double>(options.capacity) / preset.emitter.lifetime) {}
     void advance(float dt) {
-        static_cast<void>(system.update(dt));
+        static_cast<void>(checked(system.update(dt)));
         carry += rate * dt;
         const auto count = static_cast<std::size_t>(std::floor(carry));
         carry -= static_cast<double>(count);
         for (std::size_t i = 0; i < count; ++i) {
-            if (!system.spawn_from_table(cursor, table)) { break; }
+            if (!checked(system.spawn_from_table(cursor, table))) { break; }
         }
     }
 };
@@ -120,19 +125,19 @@ void export_frames(const Options& options) {
     for (std::uint32_t frame = 0; frame < options.frames; ++frame) {
         for (auto& effect : effects) {
             effect.advance(dt);
-            static_cast<void>(render_particles(effect.system.pool(), image, effect.view));
+            static_cast<void>(checked(effect.system.render(image, effect.view)));
             suik::save_bmp(image, frame_path(options, effect.name, frame));
         }
     }
     std::cout << std::format("Wrote {} BMP frames to {}\n", options.frames * effects.size(), options.output.string());
     for (const auto& effect : effects) {
         std::cout << std::format("{}: {}/{} alive, backend={}\n", effect.name, effect.system.size(),
-            effect.system.capacity(), effect.system.backend() == UpdateBackend::avx2 ? "AVX2" : "scalar");
+            effect.system.capacity(), checked(effect.system.backend()) == UpdateBackend::avx2 ? "AVX2" : "scalar");
     }
 }
 } // namespace
 
-int main(int argc, char** argv) {
+int run_render(int argc, char** argv) {
     if (argc == 1 || (argc == 2 && std::string_view{argv[1]} == "--help")) { usage(); return 0; }
     try { export_frames(parse(argc, argv)); return 0; }
     catch (const std::exception& error) { std::cerr << "Render error: " << error.what() << '\n'; return 1; }

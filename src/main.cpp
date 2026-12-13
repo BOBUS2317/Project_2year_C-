@@ -10,7 +10,7 @@
 #include <string_view>
 #include <unordered_map>
 
-int main() {
+int run_demo() {
     std::cout << std::format("particles {}.{}\n", particles::kVersionMajor, particles::kVersionMinor);
     std::cout << std::format("Precomputed particles: {}\n", particles::kInitialStates.size());
     const auto& first = particles::kInitialStates.front();

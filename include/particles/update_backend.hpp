@@ -1,12 +1,13 @@
 #pragma once
 
 #include <particles/scalar_update.hpp>
+#include <particles/backend_type.hpp>
 
 #include <cstdint>
 
 namespace particles {
 
-enum class UpdateBackend { automatic, scalar, avx2 };
+
 
 [[nodiscard]] bool avx2_available() noexcept;
 // automatic разрешается в конкретное ядро; недоступное явное avx2 — ошибка.

@@ -2,14 +2,9 @@
 
 #include <particles/particle_pool.hpp>
 #include <particles/update_backend.hpp>
+#include <particles/step_stats.hpp>
 
 namespace particles {
-
-struct StepStats {
-    std::size_t updated = 0;
-    std::size_t expired = 0;
-    std::size_t numerical_failures = 0;
-};
 
 class ParticleSystem {
     static UpdateConfig validated(UpdateConfig config) {
