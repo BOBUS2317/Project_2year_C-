@@ -329,7 +329,8 @@ TEST(ParticleVector, EqualNonPropagatingAllocatorsCanTransferStorageAndSwap) {
     auto* address = first.data();
     second = std::move(first);
     EXPECT_EQ(second.data(), address);
-    swap(first, second);
+    // Прямой вызов сохраняет проверку swap для moved-from; ADL проверен отдельно.
+    first.swap(second);
     EXPECT_EQ(first.at(0), 1);
     EXPECT_TRUE(second.empty());
 }

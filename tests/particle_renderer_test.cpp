@@ -117,6 +117,8 @@ TEST(ParticleRenderer, InvalidConfigurationIsRejectedBeforeClearingImage) {
     config.opacity = std::numeric_limits<double>::quiet_NaN();
     reject(config);
     config = view();
+    // Намеренно неизвестный enum: renderer обязан отклонить его до очистки кадра.
+    // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange)
     config.blend = static_cast<BlendMode>(999);
     reject(config);
     config = view();

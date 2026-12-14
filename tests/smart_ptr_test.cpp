@@ -148,6 +148,9 @@ TEST(EducationalSharedPtr, CustomDeleterSurvivesCopiesAndRunsExactlyOnce) {
 TEST(EducationalSharedPtr, AcceptsMoveOnlyDeleter) {
     int calls = 0;
     {
+        // Clang19 теряет RAII-владение unique_ptr при переносе lambda в control block.
+        // Время жизни проверяется счётчиками ниже и ASan/LeakSanitizer.
+        // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks)
         auto deleter = [token = std::make_unique<int>(99), &calls](Tracked* pointer) noexcept {
             calls += *token == 99 ? 1 : 0;
             delete pointer;

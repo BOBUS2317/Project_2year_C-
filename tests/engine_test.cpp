@@ -40,6 +40,8 @@ TEST(Engine, RejectsInvalidConfigurationAndStepWithoutMutation) {
     config.drag = -1;
     EXPECT_FALSE(Engine::create({2, config, UpdateBackend::scalar}));
     EXPECT_FALSE(result->configure(config, UpdateBackend::automatic));
+    // Намеренно неизвестное значение: проверяем отказ API до изменения состояния.
+    // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange)
     EXPECT_FALSE(result->configure(kDefaultUpdateConfig, static_cast<UpdateBackend>(999)));
     EXPECT_EQ(*result->backend(), UpdateBackend::scalar);
     for (float dt :
