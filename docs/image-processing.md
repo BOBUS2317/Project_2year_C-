@@ -1,10 +1,10 @@
 # Обработка изображений
 
-Модуль `particles/image_processor.hpp` работает с `particles::suik::Image`
+Модуль `particles/image/image_processor.hpp` работает с `particles::suik::Image`
 независимо от происхождения изображения: кадр частиц или загруженный BMP.
 
 ```cpp
-#include <particles/image_processor.hpp>
+#include <particles/image/image_processor.hpp>
 
 using namespace particles::suik;
 auto frame = load_bmp("frame.bmp");

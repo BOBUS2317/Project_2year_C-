@@ -12,5 +12,5 @@ Checks: >-
   modernize-use-override,
   readability-misleading-indentation
 WarningsAsErrors: '*'
-HeaderFilterRegex: '[/\\](include[/\\]particles|src|tests|bench)[/\\]'
+HeaderFilterRegex: '[/\\](include[/\\]particles|src|apps|tests|bench)[/\\]'
 FormatStyle: file

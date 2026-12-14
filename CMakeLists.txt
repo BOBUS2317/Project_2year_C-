@@ -36,8 +36,12 @@ include(Dependencies)
 find_package(Threads REQUIRED)
 
 # Детектор CPU компилируется без AVX; специализированное ядро — отдельно.
-add_library(particles STATIC src/update_backend.cpp src/suik_image.cpp
-    src/particle_renderer.cpp src/image_processor.cpp src/engine.cpp)
+add_library(particles STATIC
+    src/engine.cpp
+    src/simulation/update_backend.cpp
+    src/image/suik_image.cpp
+    src/image/particle_renderer.cpp
+    src/image/image_processor.cpp)
 add_library(particles::particles ALIAS particles)
 target_include_directories(particles PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/include")
@@ -49,30 +53,16 @@ set_target_properties(particles PROPERTIES INTERPROCEDURAL_OPTIMIZATION FALSE)
 
 if(PARTICLES_ENABLE_AVX2 AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64|i[3-6]86)$"
    AND NOT CMAKE_GENERATOR_PLATFORM MATCHES "[Aa][Rr][Mm]")
-    target_sources(particles PRIVATE src/update_avx2.cpp)
+    target_sources(particles PRIVATE src/simulation/update_avx2.cpp)
     target_compile_definitions(particles PRIVATE PARTICLES_HAS_AVX2=1)
     if(MSVC)
-        set_source_files_properties(src/update_avx2.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX2;/GL-")
+        set_source_files_properties(src/simulation/update_avx2.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX2;/GL-")
     else()
-        set_source_files_properties(src/update_avx2.cpp PROPERTIES COMPILE_OPTIONS "-mavx2;-mno-fma;-fno-lto")
+        set_source_files_properties(src/simulation/update_avx2.cpp PROPERTIES COMPILE_OPTIONS "-mavx2;-mno-fma;-fno-lto")
     endif()
 endif()
 
-add_library(particles_examples STATIC src/main.cpp src/render_demo.cpp)
-target_link_libraries(particles_examples PUBLIC particles::particles)
-particles_set_warnings(particles_examples)
-
-add_executable(particles_demo src/demo_main.cpp)
-target_link_libraries(particles_demo PRIVATE particles_examples)
-particles_set_warnings(particles_demo)
-
-add_executable(particles_render src/render_main.cpp)
-target_link_libraries(particles_render PRIVATE particles_examples)
-particles_set_warnings(particles_render)
-
-add_executable(particles_cli src/cli.cpp)
-target_link_libraries(particles_cli PRIVATE particles_examples)
-particles_set_warnings(particles_cli)
+add_subdirectory(apps)
 
 if(PARTICLES_BUILD_TESTS)
     enable_testing()

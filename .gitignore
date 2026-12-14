@@ -6,3 +6,6 @@ out/
 compile_commands.json
 CMakeUserPresets.json
 __pycache__/
+
+# Личные материалы и подготовка отчёта
+local/

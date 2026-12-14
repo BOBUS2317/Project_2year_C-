@@ -52,7 +52,7 @@ overlay (0,0) с opacity 0.625. Каждый вариант сравнивает
 
 ```sh
 ./build/bmp-release/bench/particles_bench --benchmark_filter=BM_Image --benchmark_min_time=0.1s --benchmark_repetitions=7 --benchmark_enable_random_interleaving=true --benchmark_display_aggregates_only=true --benchmark_out=bench/results/ryzen-5825u-image-threads.json --benchmark_out_format=json
-python bench/plot_image_threads.py bench/results/ryzen-5825u-image-threads.json
+python tools/plot_image_threads.py bench/results/ryzen-5825u-image-threads.json
 ```
 
 Путь к binary заменяется на свою Release-сборку. Для второго шага нужен

@@ -1,4 +1,4 @@
-"""Check only tracked project C++ files; never traverse firmware or dependencies."""
+"""Check project C++ files, including new files; exclude dependencies and local work."""
 import argparse
 import json
 from pathlib import Path
@@ -13,9 +13,11 @@ def main():
     parser.add_argument("--build", type=Path, default=ROOT / "build/release")
     parser.add_argument("--tool")
     args = parser.parse_args()
-    tracked = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT).decode().split("\0")
-    files = [ROOT / f for f in tracked if f.startswith(("src/", "include/", "tests/", "bench/"))
-             and f.endswith((".cpp", ".hpp"))]
+    paths = subprocess.check_output(
+        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z", "--",
+         "src", "include", "apps", "tests", "bench"], cwd=ROOT).decode().split("\0")
+    files = sorted({ROOT / f for f in paths if f.endswith((".cpp", ".hpp"))
+                    and (ROOT / f).is_file()})
     tool = args.tool or ("clang-format" if args.mode == "format" else "clang-tidy")
     if args.mode == "format":
         subprocess.run([tool, "--dry-run", "--Werror", *map(str, files)], cwd=ROOT, check=True)

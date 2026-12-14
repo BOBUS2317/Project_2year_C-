@@ -1,5 +1,10 @@
 # Первые измерения scalar/AVX2, 12 декабря 2026
 
+Контрольный отчёт: [SIMD от 14.12.2026](simd-final-20261214.md).
+Также доступны [контейнеры](container-comparison.md) и
+[обработка изображений на 1/2/4/8 потоках](image-threads.md).
+Ниже сохранена история замеров, включая менее удачные результаты.
+
 Машина: AMD Ryzen 7 5825U, Linux x86-64, GCC 16.2.1, C++23,
 Release (`-O3 -DNDEBUG`), `PARTICLES_NATIVE=OFF`, `-ffp-contract=off`.
 Только AVX2 translation unit получает `-mavx2 -mno-fma`; остальная программа

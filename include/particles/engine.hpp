@@ -1,10 +1,10 @@
 #pragma once
 
-#include <particles/backend_type.hpp>
-#include <particles/particle_handle.hpp>
-#include <particles/render_config.hpp>
-#include <particles/step_stats.hpp>
-#include <particles/update_config.hpp>
+#include <particles/image/render_config.hpp>
+#include <particles/simulation/backend_type.hpp>
+#include <particles/simulation/particle_handle.hpp>
+#include <particles/simulation/step_stats.hpp>
+#include <particles/simulation/update_config.hpp>
 
 #include <expected>
 #include <memory>

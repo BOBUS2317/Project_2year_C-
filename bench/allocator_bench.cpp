@@ -1,6 +1,6 @@
-#include <particles/arena_allocator.hpp>
-#include <particles/particle.hpp>
-#include <particles/pool_stl_allocator.hpp>
+#include <particles/core/particle.hpp>
+#include <particles/memory/arena_allocator.hpp>
+#include <particles/memory/pool_stl_allocator.hpp>
 
 #include <benchmark/benchmark.h>
 

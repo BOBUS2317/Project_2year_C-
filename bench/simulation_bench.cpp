@@ -1,5 +1,5 @@
-#include <particles/effect_presets.hpp>
-#include <particles/particle_system.hpp>
+#include <particles/simulation/effect_presets.hpp>
+#include <particles/simulation/particle_system.hpp>
 
 #include <benchmark/benchmark.h>
 

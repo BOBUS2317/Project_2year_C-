@@ -1,4 +1,4 @@
-"""Run CTest and measure production include/ + src/ line coverage with LLVM."""
+"""Run CTest and measure production include/ + src/ + apps/ line coverage with LLVM."""
 import argparse
 import json
 import os
@@ -54,14 +54,16 @@ def main():
             binary_profiles[binary] = profile
     # Disjoint file groups: one binary per group avoids duplicate COMDAT coverage
     # mappings (including unused hash=0 mappings) from different executables.
-    sources = sorted([*ROOT.glob("src/*.cpp"), *ROOT.glob("src/*.hpp"),
-                      *ROOT.glob("include/particles/**/*.hpp")])
-    cli_files = {ROOT / "src" / name for name in ("cli.cpp", "main.cpp", "render_demo.cpp")}
-    wrappers = {ROOT / "src/demo_main.cpp", ROOT / "src/render_main.cpp"}
-    groups = [("library", objects[0], [p for p in sources if p not in cli_files | wrappers]),
-              ("cli", objects[2], sorted(cli_files)),
-              ("demo-entry", objects[4], [ROOT / "src/demo_main.cpp"]),
-              ("render-entry", objects[3], [ROOT / "src/render_main.cpp"])]
+    library_files = sorted([*ROOT.glob("src/**/*.cpp"), *ROOT.glob("src/**/*.hpp"),
+                            *ROOT.glob("include/particles/**/*.hpp")])
+    demo_entry = ROOT / "apps/demo/main.cpp"
+    render_entry = ROOT / "apps/render/main.cpp"
+    cli_files = sorted(p for p in [*ROOT.glob("apps/**/*.cpp"), *ROOT.glob("apps/**/*.hpp")]
+                       if p not in {demo_entry, render_entry})
+    groups = [("library", objects[0], library_files),
+              ("cli", objects[2], cli_files),
+              ("demo-entry", objects[4], [demo_entry]),
+              ("render-entry", objects[3], [render_entry])]
     files = []
     with (output / "report.txt").open("w") as stream:
         for name, binary, selected in groups:

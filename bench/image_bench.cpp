@@ -1,4 +1,4 @@
-#include <particles/image_processor.hpp>
+#include <particles/image/image_processor.hpp>
 
 #include <benchmark/benchmark.h>
 

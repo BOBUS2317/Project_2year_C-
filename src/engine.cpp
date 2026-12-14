@@ -1,6 +1,6 @@
 #include <particles/engine.hpp>
-#include <particles/particle_renderer.hpp>
-#include <particles/particle_system.hpp>
+#include <particles/image/particle_renderer.hpp>
+#include <particles/simulation/particle_system.hpp>
 
 #include <type_traits>
 #include <utility>
