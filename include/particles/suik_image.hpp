@@ -18,15 +18,16 @@ static_assert(sizeof(Pixel) == 4);
 
 enum class ImageErrorCode { io, malformed, unsupported, size_limit };
 class ImageError final : public std::runtime_error {
-public:
+  public:
     ImageError(ImageErrorCode code, const char* message) : std::runtime_error(message), code_(code) {}
     [[nodiscard]] ImageErrorCode code() const noexcept { return code_; }
-private:
+
+  private:
     ImageErrorCode code_;
 };
 
 class Image {
-public:
+  public:
     static constexpr std::uint32_t kMaxDimension = 16384;
     static constexpr std::size_t kMaxPixels = 16'777'216;
     Image() noexcept = default;
@@ -47,7 +48,8 @@ public:
     Pixel& at(std::uint32_t x, std::uint32_t y);
     const Pixel& at(std::uint32_t x, std::uint32_t y) const;
     void fill(Pixel value) noexcept;
-private:
+
+  private:
     std::uint32_t width_ = 0, height_ = 0;
     ParticleVector<Pixel> pixels_;
 };

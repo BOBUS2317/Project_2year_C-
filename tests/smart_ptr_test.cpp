@@ -25,6 +25,8 @@ struct Tracked {
     ~Tracked() { --alive; }
 };
 
+// Проверяем контракт владения, включая допустимые операции после move.
+// NOLINTBEGIN(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 TEST(EducationalUniquePtr, EmptyMoveReleaseAndReset) {
     edu::UniquePtr<int> empty;
     EXPECT_FALSE(empty);
@@ -44,6 +46,7 @@ TEST(EducationalUniquePtr, EmptyMoveReleaseAndReset) {
     second.reset();
     EXPECT_FALSE(second);
 }
+// NOLINTEND(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 
 struct CountingDeleter {
     int* calls;
@@ -53,15 +56,15 @@ struct CountingDeleter {
     }
 };
 
+// Проверяем контракт владения, включая допустимые операции после move.
+// NOLINTBEGIN(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 TEST(EducationalUniquePtr, MoveAssignmentUsesCorrectStatefulDeleters) {
     ASSERT_EQ(Tracked::alive, 0);
     int first_calls = 0;
     int second_calls = 0;
     {
-        edu::UniquePtr<Tracked, CountingDeleter> first{
-            new Tracked{1}, CountingDeleter{&first_calls}};
-        edu::UniquePtr<Tracked, CountingDeleter> second{
-            new Tracked{2}, CountingDeleter{&second_calls}};
+        edu::UniquePtr<Tracked, CountingDeleter> first{new Tracked{1}, CountingDeleter{&first_calls}};
+        edu::UniquePtr<Tracked, CountingDeleter> second{new Tracked{2}, CountingDeleter{&second_calls}};
         second = std::move(first);
         EXPECT_EQ(second_calls, 1);
         EXPECT_EQ(second->value, 1);
@@ -74,6 +77,7 @@ TEST(EducationalUniquePtr, MoveAssignmentUsesCorrectStatefulDeleters) {
     EXPECT_EQ(second_calls, 1);
     EXPECT_EQ(Tracked::alive, 0);
 }
+// NOLINTEND(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 
 TEST(EducationalUniquePtr, SwapPreservesPairingAndUnwindingReleasesResource) {
     ASSERT_EQ(Tracked::alive, 0);
@@ -93,6 +97,8 @@ TEST(EducationalUniquePtr, SwapPreservesPairingAndUnwindingReleasesResource) {
     EXPECT_EQ(Tracked::alive, 0);
 }
 
+// Проверяем контракт владения, включая допустимые операции после move.
+// NOLINTBEGIN(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 TEST(EducationalSharedPtr, CopyMoveAndSelfAssignmentHaveCorrectCounts) {
     ASSERT_EQ(Tracked::alive, 0);
     {
@@ -116,6 +122,7 @@ TEST(EducationalSharedPtr, CopyMoveAndSelfAssignmentHaveCorrectCounts) {
     }
     EXPECT_EQ(Tracked::alive, 0);
 }
+// NOLINTEND(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 
 TEST(EducationalSharedPtr, CustomDeleterSurvivesCopiesAndRunsExactlyOnce) {
     int calls = 0;
@@ -136,6 +143,8 @@ TEST(EducationalSharedPtr, CustomDeleterSurvivesCopiesAndRunsExactlyOnce) {
     EXPECT_EQ(calls, 1);
 }
 
+// Проверяем контракт владения, включая допустимые операции после move.
+// NOLINTBEGIN(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 TEST(EducationalSharedPtr, AcceptsMoveOnlyDeleter) {
     int calls = 0;
     {
@@ -149,6 +158,7 @@ TEST(EducationalSharedPtr, AcceptsMoveOnlyDeleter) {
     EXPECT_EQ(calls, 1);
     EXPECT_EQ(Tracked::alive, 0);
 }
+// NOLINTEND(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 
 TEST(EducationalSharedPtr, NullPointerAndEmptyOwnershipAreDifferent) {
     edu::SharedPtr<int> empty{nullptr};
@@ -157,9 +167,9 @@ TEST(EducationalSharedPtr, NullPointerAndEmptyOwnershipAreDifferent) {
     int calls = 0;
     {
         edu::SharedPtr<int> owner{nullptr, [&calls](int* pointer) noexcept {
-            EXPECT_EQ(pointer, nullptr);
-            ++calls;
-        }};
+                                      EXPECT_EQ(pointer, nullptr);
+                                      ++calls;
+                                  }};
         EXPECT_FALSE(owner);
         EXPECT_EQ(owner.use_count(), 1u);
         edu::WeakPtr<int> weak{owner};
@@ -206,6 +216,8 @@ TEST(EducationalWeakPtr, LockExtendsLifetimeUntilItsOwnReset) {
     EXPECT_FALSE(weak.lock());
 }
 
+// Проверяем контракт владения, включая допустимые операции после move.
+// NOLINTBEGIN(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 TEST(EducationalWeakPtr, CopyMoveAssignmentAndSwapDoNotOwnObject) {
     edu::WeakPtr<int> empty;
     EXPECT_TRUE(empty.expired());
@@ -227,6 +239,7 @@ TEST(EducationalWeakPtr, CopyMoveAssignmentAndSwapDoNotOwnObject) {
     EXPECT_TRUE(second.expired());
     EXPECT_TRUE(empty.expired());
 }
+// NOLINTEND(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 
 struct Node {
     inline static int alive = 0;
@@ -280,7 +293,9 @@ TEST(EducationalSharedPtr, DistinctHandlesCanCopyAndLockConcurrently) {
                 for (int i = 0; i < 1000; ++i) {
                     auto another = copy;
                     auto locked = observer.lock();
-                    if (locked) { locked->fetch_add(1, std::memory_order_relaxed); }
+                    if (locked) {
+                        locked->fetch_add(1, std::memory_order_relaxed);
+                    }
                 }
             });
         }
@@ -308,10 +323,14 @@ TEST(EducationalWeakPtr, LockRacingWithLastOwnerCannotResurrectObject) {
         std::array<std::jthread, 4> workers;
         for (auto& worker : workers) {
             worker = std::jthread([observer = weak, &start, &errors] {
-                while (!start.load(std::memory_order_acquire)) { std::this_thread::yield(); }
+                while (!start.load(std::memory_order_acquire)) {
+                    std::this_thread::yield();
+                }
                 for (int i = 0; i < 1000; ++i) {
                     auto locked = observer.lock();
-                    if (locked && locked->value != 17) { errors.fetch_add(1); }
+                    if (locked && locked->value != 17) {
+                        errors.fetch_add(1);
+                    }
                 }
             });
         }

@@ -16,6 +16,8 @@ static_assert(!std::is_copy_constructible_v<ParticlePool>);
 static_assert(std::is_nothrow_move_constructible_v<ParticlePool>);
 static_assert(std::same_as<decltype(std::declval<ParticlePool&>().block(0)), const ParticleBlock&>);
 
+// Проверяем контракт владения, включая допустимые операции после move.
+// NOLINTBEGIN(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 TEST(ParticlePool, EmptyAndMovedFromPoolsHaveConsistentQueries) {
     ParticlePool empty;
     EXPECT_EQ(empty.capacity(), 0u);
@@ -34,6 +36,7 @@ TEST(ParticlePool, EmptyAndMovedFromPoolsHaveConsistentQueries) {
     EXPECT_THROW(static_cast<void>(empty.block(0)), std::out_of_range);
     EXPECT_THROW(empty.retain_alive(0, 0), std::out_of_range);
 }
+// NOLINTEND(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 
 TEST(ParticlePool, ExactCapacityAndAllTailSizesAreRespected) {
     for (std::size_t capacity = 1; capacity <= 17; ++capacity) {
@@ -190,6 +193,8 @@ TEST(ParticlePool, IndependentEmittersKeepTheirOwnCursors) {
     EXPECT_EQ(first.get(*first_handle)->velocity.x, second.get(*second_handle)->velocity.x);
 }
 
+// Проверяем контракт владения, включая допустимые операции после move.
+// NOLINTBEGIN(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 TEST(ParticlePool, MovePreservesSourceHandlesAndInvalidatesReplacedPool) {
     ParticlePool first{9};
     const auto first_handle = first.spawn(kInitialStates[0]);
@@ -211,12 +216,11 @@ TEST(ParticlePool, MovePreservesSourceHandlesAndInvalidatesReplacedPool) {
     // std::unique_ptr гарантирует сохранение владельца при self move-assignment.
     EXPECT_TRUE(target.contains(*first_handle));
 }
+// NOLINTEND(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 
 TEST(ParticlePool, DifferentEffectTablesUseOnePoolWithoutSpecializedClasses) {
-    constexpr EmitterConfig smoke{{0, 0, 0}, {0, 0.3f, 0}, 8.0f,
-                                   {0.4f, 0.4f, 0.4f, 0.5f}, 0.1f};
-    constexpr EmitterConfig sparks{{0, 0, 0}, {3, 4, 0}, 0.5f,
-                                    {1.0f, 0.2f, 0.0f, 1.0f}, 1.0f};
+    constexpr EmitterConfig smoke{{0, 0, 0}, {0, 0.3f, 0}, 8.0f, {0.4f, 0.4f, 0.4f, 0.5f}, 0.1f};
+    constexpr EmitterConfig sparks{{0, 0, 0}, {3, 4, 0}, 0.5f, {1.0f, 0.2f, 0.0f, 1.0f}, 1.0f};
     constexpr auto smoke_states = generate_initial_states<2>(smoke, 11u);
     constexpr auto spark_states = generate_initial_states<2>(sparks, 17u);
     ParticlePool pool{2};
@@ -236,7 +240,9 @@ TEST(ParticlePool, DifferentEffectTablesUseOnePoolWithoutSpecializedClasses) {
 
 TEST(ParticlePool, ActiveIterationIsReadOnlyAndSkipsEmptyBlocks) {
     ParticlePool pool{24};
-    for (int i = 0; i < 9; ++i) { ASSERT_TRUE(pool.spawn(kInitialStates[0])); }
+    for (int i = 0; i < 9; ++i) {
+        ASSERT_TRUE(pool.spawn(kInitialStates[0]));
+    }
     static_cast<void>(pool.retain_alive(0, 0));
     std::size_t visited = 0;
     std::size_t alive = 0;
@@ -264,7 +270,9 @@ TEST(ParticlePool, TenThousandParticlesAndNonMultipleTail) {
     EXPECT_EQ(pool.block(1250).valid_mask, 1);
     EXPECT_EQ(pool.block(1250).alive_mask, 1);
     ASSERT_TRUE(pool.validate_invariants());
-    for (std::size_t i = 0; i < handles.size(); i += 2) { EXPECT_TRUE(pool.kill(handles[i])); }
+    for (std::size_t i = 0; i < handles.size(); i += 2) {
+        EXPECT_TRUE(pool.kill(handles[i]));
+    }
     EXPECT_TRUE(pool.validate_invariants());
     pool.clear();
     pool.clear();
@@ -302,7 +310,10 @@ TEST(ParticlePool, MixedOperationsMatchSlotModel) {
         }
         std::size_t count = 0;
         for (const auto& value : expected) {
-            if (value) { ++count; EXPECT_TRUE(pool.contains(*value)); }
+            if (value) {
+                ++count;
+                EXPECT_TRUE(pool.contains(*value));
+            }
         }
         ASSERT_EQ(pool.size(), count);
         ASSERT_TRUE(pool.validate_invariants());

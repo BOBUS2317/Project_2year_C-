@@ -14,16 +14,14 @@
 namespace particles {
 
 struct IntrusiveHook;
-template <typename T, IntrusiveHook T::* Member, typename Storage = std::span<T>>
-class IntrusiveList;
+template <typename T, IntrusiveHook T::* Member, typename Storage = std::span<T>> class IntrusiveList;
 
 // Инициализировать содержащие hook объекты через {}. Сохраняет POD-свойства.
 // Связи индексные; owner служит только для проверки принадлежности списку.
 struct IntrusiveHook {
-    template <typename T, IntrusiveHook T::* Member, typename Storage>
-    friend class IntrusiveList;
+    template <typename T, IntrusiveHook T::* Member, typename Storage> friend class IntrusiveList;
 
-private:
+  private:
     std::uint32_t previous_;
     std::uint32_t next_;
     const void* owner_;
@@ -31,23 +29,23 @@ private:
 
 // Невладеющий список поверх стабильного массива. Хранилище обязано пережить
 // список; нельзя перемещать/перезаписывать связанные элементы или их hooks.
-template <typename T, IntrusiveHook T::* Member, typename Storage>
-class IntrusiveList {
-    static_assert(std::is_trivially_copyable_v<Storage> && std::default_initializable<Storage>
-                  && std::is_nothrow_move_constructible_v<Storage>
-                  && std::is_nothrow_move_assignable_v<Storage>, "Storage must be a non-owning view");
+template <typename T, IntrusiveHook T::* Member, typename Storage> class IntrusiveList {
+    static_assert(std::is_trivially_copyable_v<Storage> && std::default_initializable<Storage> &&
+                      std::is_nothrow_move_constructible_v<Storage> &&
+                      std::is_nothrow_move_assignable_v<Storage>,
+                  "Storage must be a non-owning view");
     static_assert(requires(const Storage& storage, std::size_t index) {
         { storage.size() } noexcept -> std::convertible_to<std::size_t>;
         { storage[index] } noexcept -> std::same_as<T&>;
     });
-public:
+
+  public:
     using value_type = T;
     using index_type = std::uint32_t;
     using size_type = std::size_t;
     static constexpr index_type kEnd = std::numeric_limits<index_type>::max();
 
-    template <bool Constant>
-    class BasicIterator {
+    template <bool Constant> class BasicIterator {
         friend class IntrusiveList;
         template <bool Other> friend class BasicIterator;
         using List = std::conditional_t<Constant, const IntrusiveList, IntrusiveList>;
@@ -56,7 +54,7 @@ public:
 
         BasicIterator(List* list, index_type index) noexcept : list_(list), index_(index) {}
 
-    public:
+      public:
         using value_type = T;
         using difference_type = std::ptrdiff_t;
         using pointer = std::conditional_t<Constant, const T*, T*>;
@@ -66,21 +64,31 @@ public:
 
         BasicIterator() noexcept = default;
         [[nodiscard]] index_type index() const noexcept { return index_; }
-        template <bool Other> requires (Constant && !Other)
-        BasicIterator(BasicIterator<Other> other) noexcept
-            : list_(other.list_), index_(other.index_) {}
+        template <bool Other>
+            requires(Constant && !Other)
+        BasicIterator(BasicIterator<Other> other) noexcept : list_(other.list_), index_(other.index_) {}
 
         reference operator*() const noexcept { return list_->storage_[index_]; }
         pointer operator->() const noexcept { return std::addressof(**this); }
-        BasicIterator& operator++() noexcept { index_ = list_->hook(index_).next_; return *this; }
-        BasicIterator operator++(int) noexcept { auto old = *this; ++*this; return old; }
+        BasicIterator& operator++() noexcept {
+            index_ = list_->hook(index_).next_;
+            return *this;
+        }
+        BasicIterator operator++(int) noexcept {
+            auto old = *this;
+            ++*this;
+            return old;
+        }
         BasicIterator& operator--() noexcept {
             index_ = index_ == kEnd ? list_->tail_ : list_->hook(index_).previous_;
             return *this;
         }
-        BasicIterator operator--(int) noexcept { auto old = *this; --*this; return old; }
-        template <bool Other>
-        bool operator==(BasicIterator<Other> other) const noexcept {
+        BasicIterator operator--(int) noexcept {
+            auto old = *this;
+            --*this;
+            return old;
+        }
+        template <bool Other> bool operator==(BasicIterator<Other> other) const noexcept {
             return list_ == other.list_ && index_ == other.index_;
         }
     };
@@ -91,7 +99,7 @@ public:
     using const_reverse_iterator = std::reverse_iterator<const_iterator>;
 
     explicit IntrusiveList(Storage storage) : storage_(std::move(storage)) {
-        if (storage.size() > kEnd) {
+        if (storage_.size() > kEnd) {
             throw std::length_error("IntrusiveList index range exceeded");
         }
     }
@@ -119,19 +127,27 @@ public:
 
     // Диагностическая проверка без аллокаций; O(storage.size()).
     [[nodiscard]] bool validate() const noexcept {
-        if (size_ > storage_.size()) { return false; }
+        if (size_ > storage_.size()) {
+            return false;
+        }
         auto previous = kEnd;
         auto index = head_;
         size_type visited = 0;
         while (index != kEnd) {
-            if (index >= storage_.size() || visited >= size_) { return false; }
+            if (index >= storage_.size() || visited >= size_) {
+                return false;
+            }
             const auto& current = hook(index);
-            if (current.owner_ != this || current.previous_ != previous) { return false; }
+            if (current.owner_ != this || current.previous_ != previous) {
+                return false;
+            }
             previous = index;
             index = current.next_;
             ++visited;
         }
-        if (visited != size_ || previous != tail_) { return false; }
+        if (visited != size_ || previous != tail_) {
+            return false;
+        }
         size_type owned = 0;
         for (size_type i = 0; i < storage_.size(); ++i) {
             owned += (storage_[i].*Member).owner_ == this ? 1u : 0u;
@@ -139,19 +155,23 @@ public:
         return owned == size_;
     }
 
-    [[nodiscard]] bool try_push_front(index_type index) noexcept {
-        return link(index, kEnd, head_);
-    }
-    [[nodiscard]] bool try_push_back(index_type index) noexcept {
-        return link(index, tail_, kEnd);
-    }
+    [[nodiscard]] bool try_push_front(index_type index) noexcept { return link(index, kEnd, head_); }
+    [[nodiscard]] bool try_push_back(index_type index) noexcept { return link(index, tail_, kEnd); }
     [[nodiscard]] bool erase(index_type index) noexcept {
-        if (!contains(index)) { return false; }
+        if (!contains(index)) {
+            return false;
+        }
         auto& current = hook(index);
-        if (current.previous_ == kEnd) { head_ = current.next_; }
-        else { hook(current.previous_).next_ = current.next_; }
-        if (current.next_ == kEnd) { tail_ = current.previous_; }
-        else { hook(current.next_).previous_ = current.previous_; }
+        if (current.previous_ == kEnd) {
+            head_ = current.next_;
+        } else {
+            hook(current.previous_).next_ = current.next_;
+        }
+        if (current.next_ == kEnd) {
+            tail_ = current.previous_;
+        } else {
+            hook(current.next_).previous_ = current.previous_;
+        }
         current = IntrusiveHook{};
         --size_;
         return true;
@@ -166,7 +186,9 @@ public:
         return iterator{this, next};
     }
     void clear() noexcept {
-        while (head_ != kEnd) { static_cast<void>(erase(head_)); }
+        while (head_ != kEnd) {
+            static_cast<void>(erase(head_));
+        }
     }
 
     iterator begin() noexcept { return iterator{this, head_}; }
@@ -180,20 +202,28 @@ public:
     const_reverse_iterator rbegin() const noexcept { return const_reverse_iterator{end()}; }
     const_reverse_iterator rend() const noexcept { return const_reverse_iterator{begin()}; }
 
-private:
+  private:
     IntrusiveHook& hook(index_type index) noexcept { return storage_[index].*Member; }
     const IntrusiveHook& hook(index_type index) const noexcept { return storage_[index].*Member; }
 
     bool link(index_type index, index_type previous, index_type next) noexcept {
-        if (index >= storage_.size() || hook(index).owner_ != nullptr) { return false; }
+        if (index >= storage_.size() || hook(index).owner_ != nullptr) {
+            return false;
+        }
         auto& current = hook(index);
         current.previous_ = previous;
         current.next_ = next;
         current.owner_ = this;
-        if (previous == kEnd) { head_ = index; }
-        else { hook(previous).next_ = index; }
-        if (next == kEnd) { tail_ = index; }
-        else { hook(next).previous_ = index; }
+        if (previous == kEnd) {
+            head_ = index;
+        } else {
+            hook(previous).next_ = index;
+        }
+        if (next == kEnd) {
+            tail_ = index;
+        } else {
+            hook(next).previous_ = index;
+        }
         ++size_;
         return true;
     }

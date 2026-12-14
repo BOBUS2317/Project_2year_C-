@@ -7,9 +7,9 @@
 static void BM_Smoke_Accumulate(benchmark::State& state) {
     std::array<float, 1024> data{};
     data.fill(1.0f);
-    for (auto _ : state) {
+    for ([[maybe_unused]] auto _ : state) {
         float sum = std::accumulate(data.begin(), data.end(), 0.0f);
-        benchmark::DoNotOptimize(sum);  // не даёт компилятору выкинуть вычисление
+        benchmark::DoNotOptimize(sum); // не даёт компилятору выкинуть вычисление
     }
     state.SetItemsProcessed(state.iterations() * static_cast<long long>(data.size()));
 }

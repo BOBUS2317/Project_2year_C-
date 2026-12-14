@@ -24,48 +24,44 @@ constexpr bool valid_color_component(float value) noexcept {
 
 constexpr bool valid_velocity(float value, float spread) noexcept {
     constexpr double max = std::numeric_limits<float>::max();
-    return finite(value) && static_cast<double>(value) - spread >= -max
-        && static_cast<double>(value) + spread <= max;
+    return finite(value) && static_cast<double>(value) - spread >= -max &&
+           static_cast<double>(value) + spread <= max;
 }
 
 // LCG: без глобального состояния, переполнение явно сведено к 32 битам.
 class InitialStateRandom {
-public:
+  public:
     constexpr explicit InitialStateRandom(std::uint32_t seed) noexcept : state_(seed) {}
 
     // Используем старшие 24 бита, точно представимые в float; результат [0, 1).
     constexpr float next() noexcept {
-        state_ = static_cast<std::uint32_t>(
-            std::uint64_t{state_} * 1664525u + 1013904223u);
+        state_ = static_cast<std::uint32_t>(std::uint64_t{state_} * 1664525u + 1013904223u);
         return static_cast<float>(state_ >> 8u) / 16777216.0f;
     }
 
-private:
+  private:
     std::uint32_t state_;
 };
 
 } // namespace detail
 
 constexpr bool is_valid_config(const EmitterConfig& config) noexcept {
-    return detail::finite(config.position.x) && detail::finite(config.position.y)
-        && detail::finite(config.position.z)
-        && detail::finite(config.lifetime) && config.lifetime > 0.0f
-        && detail::finite(config.velocity_spread) && config.velocity_spread >= 0.0f
-        && detail::valid_velocity(config.velocity.x, config.velocity_spread)
-        && detail::valid_velocity(config.velocity.y, config.velocity_spread)
-        && detail::valid_velocity(config.velocity.z, config.velocity_spread)
-        && detail::valid_color_component(config.color.r)
-        && detail::valid_color_component(config.color.g)
-        && detail::valid_color_component(config.color.b)
-        && detail::valid_color_component(config.color.a);
+    return detail::finite(config.position.x) && detail::finite(config.position.y) &&
+           detail::finite(config.position.z) && detail::finite(config.lifetime) && config.lifetime > 0.0f &&
+           detail::finite(config.velocity_spread) && config.velocity_spread >= 0.0f &&
+           detail::valid_velocity(config.velocity.x, config.velocity_spread) &&
+           detail::valid_velocity(config.velocity.y, config.velocity_spread) &&
+           detail::valid_velocity(config.velocity.z, config.velocity_spread) &&
+           detail::valid_color_component(config.color.r) && detail::valid_color_component(config.color.g) &&
+           detail::valid_color_component(config.color.b) && detail::valid_color_component(config.color.a);
 }
 
 // constexpr допускает оба режима. constexpr-переменная ниже требует вычисления
 // при компиляции; некорректная конфигурация в таком контексте — ошибка сборки.
 template <std::size_t Count, PODParticle T = Particle>
     requires std::default_initializable<T>
-constexpr std::array<T, Count> generate_initial_states(
-    const EmitterConfig& config, std::uint32_t seed = 42u) {
+constexpr std::array<T, Count> generate_initial_states(const EmitterConfig& config,
+                                                       std::uint32_t seed = 42u) {
     if (!is_valid_config(config)) {
         throw std::invalid_argument("Invalid particle emitter configuration");
     }

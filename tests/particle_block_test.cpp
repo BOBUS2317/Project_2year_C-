@@ -34,8 +34,8 @@ static_assert(PoolValue<ParticleBlock>);
 static_assert(particle_block_count(0) == 0);
 static_assert(particle_block_count(8) == 1);
 static_assert(particle_block_count(9) == 2);
-static_assert(particle_block_count(std::numeric_limits<std::size_t>::max())
-              == std::numeric_limits<std::size_t>::max() / 8 + 1);
+static_assert(particle_block_count(std::numeric_limits<std::size_t>::max()) ==
+              std::numeric_limits<std::size_t>::max() / 8 + 1);
 
 constexpr auto kBlock = [] {
     auto block = make_particle_block(3);
@@ -100,8 +100,7 @@ TEST(ParticleBlock, RoundTripPreservesAllFieldsAndBirthSnapshots) {
     auto block = make_particle_block();
     for (std::size_t lane = 0; lane < kParticleLanes; ++lane) {
         const auto n = static_cast<float>(lane + 1);
-        const Particle source{{n, -n, n + 10}, {n + 20, -n - 30, n + 40},
-                              n + 50, {0.1f, 0.2f, 0.3f, 0.4f}};
+        const Particle source{{n, -n, n + 10}, {n + 20, -n - 30, n + 40}, n + 50, {0.1f, 0.2f, 0.3f, 0.4f}};
         store_particle(block, lane, source);
         expect_particle_equal(load_particle(block, lane), source);
         EXPECT_EQ(block.initial_lifetime[lane], source.lifetime);
@@ -138,8 +137,7 @@ TEST(ParticleBlock, MetadataAndAllArraysAreAlignedInConsecutiveBlocks) {
     for (auto& block : blocks) {
         EXPECT_EQ(reinterpret_cast<std::uintptr_t>(&block) % kBlockAlignment, 0u);
         for_each_block_field(block, [&](const BlockField& field, BlockArray& values) {
-            EXPECT_EQ(reinterpret_cast<std::uintptr_t>(values.data()) % kSimdAlignment, 0u)
-                << field.name;
+            EXPECT_EQ(reinterpret_cast<std::uintptr_t>(values.data()) % kSimdAlignment, 0u) << field.name;
             const auto* base = reinterpret_cast<const std::byte*>(&block);
             EXPECT_EQ(reinterpret_cast<const std::byte*>(values.data()) - base,
                       static_cast<std::ptrdiff_t>(field.offset));

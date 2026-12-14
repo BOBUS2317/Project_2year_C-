@@ -44,10 +44,10 @@ TEST(AlignedMemory, EmptyArrayHasNoAllocation) {
 
 TEST(AlignedMemory, RejectsSizeOverflowBeforeAllocation) {
     particles::AlignedAllocator<particles::Particle> allocator;
-    EXPECT_THROW(static_cast<void>(allocator.allocate(allocator.max_size() + 1)),
-                 std::bad_array_new_length);
+    EXPECT_THROW(static_cast<void>(allocator.allocate(allocator.max_size() + 1)), std::bad_array_new_length);
     EXPECT_THROW(static_cast<void>(particles::make_aligned_array<particles::Particle>(
-                     std::numeric_limits<std::size_t>::max())), std::bad_array_new_length);
+                     std::numeric_limits<std::size_t>::max())),
+                 std::bad_array_new_length);
 }
 
 struct Tracked {
@@ -56,6 +56,8 @@ struct Tracked {
     ~Tracked() { --alive; }
 };
 
+// Проверяем контракт владения, включая допустимые операции после move.
+// NOLINTBEGIN(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 TEST(AlignedMemory, MoveAssignmentReleasesOldObjectsAndTransfersOwnership) {
     ASSERT_EQ(Tracked::alive, 0);
     {
@@ -73,6 +75,7 @@ TEST(AlignedMemory, MoveAssignmentReleasesOldObjectsAndTransfersOwnership) {
     }
     EXPECT_EQ(Tracked::alive, 0);
 }
+// NOLINTEND(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 
 struct Throwing {
     inline static int alive = 0;
@@ -89,12 +92,13 @@ struct Throwing {
 TEST(AlignedMemory, RollsBackPartialConstruction) {
     Throwing::attempts = 0;
     ASSERT_EQ(Throwing::alive, 0);
-    EXPECT_THROW(static_cast<void>(particles::make_aligned_array<Throwing>(5)),
-                 std::runtime_error);
+    EXPECT_THROW(static_cast<void>(particles::make_aligned_array<Throwing>(5)), std::runtime_error);
     EXPECT_EQ(Throwing::attempts, 3);
     EXPECT_EQ(Throwing::alive, 0);
 }
 
+// Проверяем контракт владения, включая допустимые операции после move.
+// NOLINTBEGIN(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 TEST(AlignedMemory, WorksWithAllocatorTraitsAndVectorGrowth) {
     using Allocator = particles::AlignedAllocator<int>;
     using Rebound = std::allocator_traits<Allocator>::rebind_alloc<double>;
@@ -110,5 +114,6 @@ TEST(AlignedMemory, WorksWithAllocatorTraitsAndVectorGrowth) {
     auto moved = std::move(values);
     EXPECT_EQ(moved.size(), 100u);
 }
+// NOLINTEND(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 
 } // namespace

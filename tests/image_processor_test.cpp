@@ -35,8 +35,8 @@ TEST(ImageProcessing, TintRoundsClampsAndPreservesAlpha) {
 
 TEST(ImageProcessing, InvalidTintDoesNotModify) {
     Image image(1, 1, {1, 2, 3, 4});
-    for (double value : {-0.1, 16.1, std::numeric_limits<double>::infinity(),
-                         std::numeric_limits<double>::quiet_NaN()}) {
+    for (double value :
+         {-0.1, 16.1, std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN()}) {
         for (Tint factors : {Tint{value, 1, 1}, Tint{1, value, 1}, Tint{1, 1, value}}) {
             EXPECT_THROW(tint(image, factors), std::invalid_argument);
             EXPECT_EQ(image.at(0, 0), (Pixel{1, 2, 3, 4}));
@@ -104,8 +104,8 @@ TEST(ImageProcessing, ClipsBothAxesAndExtremeOffsets) {
     overlay(dst, src, 2, 2);
     EXPECT_EQ(dst.at(2, 2), src.at(0, 0));
     const Image before(dst);
-    for (auto offset : {std::numeric_limits<std::int64_t>::min(),
-                        std::numeric_limits<std::int64_t>::max(), std::int64_t{-2}, std::int64_t{3}}) {
+    for (auto offset : {std::numeric_limits<std::int64_t>::min(), std::numeric_limits<std::int64_t>::max(),
+                        std::int64_t{-2}, std::int64_t{3}}) {
         overlay(dst, src, offset, 0);
         overlay(dst, src, 0, offset);
     }
@@ -131,8 +131,8 @@ TEST(ImageProcessing, SelfOverlayUsesSnapshotInBothDirections) {
 TEST(ImageProcessing, InvalidOpacityDoesNotModifyEvenWhenOffscreen) {
     Image dst(1, 1, {1, 2, 3, 4});
     const Image src(1, 1);
-    for (double value : {-0.1, 1.1, std::numeric_limits<double>::infinity(),
-                         std::numeric_limits<double>::quiet_NaN()}) {
+    for (double value :
+         {-0.1, 1.1, std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN()}) {
         EXPECT_THROW(overlay(dst, src, 100, 100, value), std::invalid_argument);
         EXPECT_EQ(dst.at(0, 0), (Pixel{1, 2, 3, 4}));
     }
@@ -252,9 +252,13 @@ TEST(ParallelImageProcessing, EmptyAndClippedJobsDoNotBreakPhases) {
     EXPECT_EQ(image.at(0, 0), (Pixel{1, 2, 3, 4}));
 }
 
+// Проверяем контракт владения, включая допустимые операции после move.
+// NOLINTBEGIN(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 TEST(ParallelImageProcessing, MoveTransfersWorkersAndJoinsOldTeam) {
     ImageProcessor first(4);
     ImageProcessor second(std::move(first));
+    // Контракт API: moved-from безопасен и сообщает нулевое число потоков.
+
     EXPECT_EQ(first.thread_count(), 0u);
     EXPECT_EQ(second.thread_count(), 4u);
     Image image(1, 1, {1, 2, 3, 4});
@@ -263,10 +267,13 @@ TEST(ParallelImageProcessing, MoveTransfersWorkersAndJoinsOldTeam) {
     EXPECT_THROW(first.overlay(image, image, 0, 0), std::logic_error);
     ImageProcessor third(2);
     third = std::move(second);
+    // Тот же контракт после перемещающего присваивания.
+
     EXPECT_EQ(second.thread_count(), 0u);
     third.adjust_brightness(image, 1);
     EXPECT_EQ(image.at(0, 0), (Pixel{2, 3, 4, 4}));
 }
+// NOLINTEND(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 
 TEST(ParallelImageProcessing, IndependentTeamsCanRunConcurrentlyAndShutdown) {
     Image a(31, 17, {1, 2, 3, 4});

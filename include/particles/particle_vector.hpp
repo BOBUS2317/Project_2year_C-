@@ -15,12 +15,10 @@
 
 namespace particles {
 
-template <typename T>
-class VectorIterator {
-    template <typename U>
-    friend class VectorIterator;
+template <typename T> class VectorIterator {
+    template <typename U> friend class VectorIterator;
 
-public:
+  public:
     using value_type = std::remove_const_t<T>;
     using difference_type = std::ptrdiff_t;
     using pointer = T*;
@@ -31,55 +29,80 @@ public:
     constexpr VectorIterator() noexcept = default;
     constexpr explicit VectorIterator(pointer value) noexcept : pointer_(value) {}
 
-    template <typename U> requires std::convertible_to<U*, T*>
+    template <typename U>
+        requires std::convertible_to<U*, T*>
     constexpr VectorIterator(VectorIterator<U> other) noexcept : pointer_(other.pointer_) {}
 
     constexpr reference operator*() const noexcept { return *pointer_; }
     constexpr pointer operator->() const noexcept { return pointer_; }
     constexpr reference operator[](difference_type n) const noexcept { return *(*this + n); }
-    constexpr VectorIterator& operator++() noexcept { ++pointer_; return *this; }
-    constexpr VectorIterator operator++(int) noexcept { auto old = *this; ++*this; return old; }
-    constexpr VectorIterator& operator--() noexcept { --pointer_; return *this; }
-    constexpr VectorIterator operator--(int) noexcept { auto old = *this; --*this; return old; }
+    constexpr VectorIterator& operator++() noexcept {
+        ++pointer_;
+        return *this;
+    }
+    constexpr VectorIterator operator++(int) noexcept {
+        auto old = *this;
+        ++*this;
+        return old;
+    }
+    constexpr VectorIterator& operator--() noexcept {
+        --pointer_;
+        return *this;
+    }
+    constexpr VectorIterator operator--(int) noexcept {
+        auto old = *this;
+        --*this;
+        return old;
+    }
     constexpr VectorIterator& operator+=(difference_type n) noexcept {
         // Пустой диапазон допускает begin()+0 без арифметики nullptr.
-        if (n != 0) { pointer_ += n; }
+        if (n != 0) {
+            pointer_ += n;
+        }
         return *this;
     }
     constexpr VectorIterator& operator-=(difference_type n) noexcept {
-        if (n != 0) { pointer_ -= n; }
+        if (n != 0) {
+            pointer_ -= n;
+        }
         return *this;
     }
     constexpr VectorIterator operator+(difference_type n) const noexcept {
-        auto result = *this; result += n; return result;
+        auto result = *this;
+        result += n;
+        return result;
     }
     constexpr VectorIterator operator-(difference_type n) const noexcept {
-        auto result = *this; result -= n; return result;
+        auto result = *this;
+        result -= n;
+        return result;
     }
     friend constexpr VectorIterator operator+(difference_type n, VectorIterator it) noexcept {
         return it + n;
     }
-    template <typename U> requires std::same_as<std::remove_const_t<U>, value_type>
+    template <typename U>
+        requires std::same_as<std::remove_const_t<U>, value_type>
     constexpr difference_type operator-(VectorIterator<U> other) const noexcept {
         return pointer_ == other.pointer_ ? 0 : pointer_ - other.pointer_;
     }
-    template <typename U> requires std::same_as<std::remove_const_t<U>, value_type>
+    template <typename U>
+        requires std::same_as<std::remove_const_t<U>, value_type>
     constexpr bool operator==(VectorIterator<U> other) const noexcept {
         return pointer_ == other.pointer_;
     }
-    template <typename U> requires std::same_as<std::remove_const_t<U>, value_type>
+    template <typename U>
+        requires std::same_as<std::remove_const_t<U>, value_type>
     constexpr auto operator<=>(VectorIterator<U> other) const noexcept {
         return pointer_ <=> other.pointer_;
     }
 
-private:
+  private:
     pointer pointer_ = nullptr;
 };
 
 // Контейнер общего назначения, несмотря на имя: блоки частиц, числа, строки.
 // Ограничение релокации исключает move-only типы с бросающим move-конструктором.
-template <typename T, typename Alloc = AlignedAllocator<T>>
-class ParticleVector {
+template <typename T, typename Alloc = AlignedAllocator<T>> class ParticleVector {
     using Traits = std::allocator_traits<Alloc>;
     static_assert(std::same_as<typename Traits::value_type, T>);
     static_assert(std::same_as<typename Traits::pointer, T*>, "Fancy pointers are not supported");
@@ -97,20 +120,24 @@ class ParticleVector {
         bool tail_constructed = false;
 
         Buffer(Alloc& alloc, std::size_t count)
-            : allocator(alloc), data(count == 0 ? nullptr : Traits::allocate(alloc, count)),
-              capacity(count) {}
+            : allocator(alloc), data(count == 0 ? nullptr : Traits::allocate(alloc, count)), capacity(count) {
+        }
         Buffer(const Buffer&) = delete;
         Buffer& operator=(const Buffer&) = delete;
         ~Buffer() {
             if (data != nullptr) {
-                while (prefix != 0) { Traits::destroy(allocator, data + --prefix); }
-                if (tail_constructed) { Traits::destroy(allocator, data + tail_index); }
+                while (prefix != 0) {
+                    Traits::destroy(allocator, data + --prefix);
+                }
+                if (tail_constructed) {
+                    Traits::destroy(allocator, data + tail_index);
+                }
                 Traits::deallocate(allocator, data, capacity);
             }
         }
     };
 
-public:
+  public:
     using value_type = T;
     using allocator_type = Alloc;
     using size_type = std::size_t;
@@ -124,12 +151,16 @@ public:
     explicit ParticleVector(const Alloc& allocator) noexcept(std::is_nothrow_copy_constructible_v<Alloc>)
         : allocator_(allocator) {}
 
-    ParticleVector(const ParticleVector& other) requires std::is_copy_constructible_v<T>
+    ParticleVector(const ParticleVector& other)
+        requires std::is_copy_constructible_v<T>
         : ParticleVector(other, Traits::select_on_container_copy_construction(other.allocator_)) {}
 
     ParticleVector(const ParticleVector& other, const Alloc& allocator)
-        requires std::is_copy_constructible_v<T> : allocator_(allocator) {
-        if (other.size_ > max_size()) { throw std::length_error("ParticleVector size overflow"); }
+        requires std::is_copy_constructible_v<T>
+        : allocator_(allocator) {
+        if (other.size_ > max_size()) {
+            throw std::length_error("ParticleVector size overflow");
+        }
         Buffer buffer{allocator_, other.size_};
         for (; buffer.prefix < other.size_; ++buffer.prefix) {
             Traits::construct(allocator_, buffer.data + buffer.prefix, other.data_[buffer.prefix]);
@@ -138,9 +169,13 @@ public:
     }
 
     ParticleVector(ParticleVector&& other) noexcept(std::is_nothrow_move_constructible_v<Alloc>)
-        : allocator_(std::move(other.allocator_)) { steal(other); }
+        : allocator_(std::move(other.allocator_)) {
+        steal(other);
+    }
 
-    ParticleVector& operator=(const ParticleVector& other) requires std::is_copy_constructible_v<T> {
+    ParticleVector& operator=(const ParticleVector& other)
+        requires std::is_copy_constructible_v<T>
+    {
         if (this != &other) {
             if constexpr (Traits::propagate_on_container_copy_assignment::value) {
                 ParticleVector copy{other, other.allocator_};
@@ -156,10 +191,13 @@ public:
         return *this;
     }
 
-    ParticleVector& operator=(ParticleVector&& other) noexcept(
-        Traits::propagate_on_container_move_assignment::value
-            ? std::is_nothrow_move_assignable_v<Alloc> : Traits::is_always_equal::value) {
-        if (this == &other) { return *this; }
+    ParticleVector&
+    operator=(ParticleVector&& other) noexcept(Traits::propagate_on_container_move_assignment::value
+                                                   ? std::is_nothrow_move_assignable_v<Alloc>
+                                                   : Traits::is_always_equal::value) {
+        if (this == &other) {
+            return *this;
+        }
         if constexpr (Traits::propagate_on_container_move_assignment::value) {
             release_storage();
             allocator_ = std::move(other.allocator_);
@@ -170,7 +208,9 @@ public:
         } else {
             ParticleVector copy{allocator_};
             copy.reserve(other.size_);
-            for (auto& value : other) { copy.emplace_back(std::move_if_noexcept(value)); }
+            for (auto& value : other) {
+                copy.emplace_back(std::move_if_noexcept(value));
+            }
             release_storage();
             steal(copy);
             other.clear();
@@ -188,17 +228,21 @@ public:
     [[nodiscard]] Alloc get_allocator() const { return allocator_; }
     [[nodiscard]] size_type max_size() const noexcept {
         return std::min(Traits::max_size(allocator_),
-            static_cast<size_type>(std::numeric_limits<difference_type>::max()) / sizeof(T));
+                        static_cast<size_type>(std::numeric_limits<difference_type>::max()) / sizeof(T));
     }
 
     reference operator[](size_type index) noexcept { return data_[index]; }
     const_reference operator[](size_type index) const noexcept { return data_[index]; }
     reference at(size_type index) {
-        if (index >= size_) { throw std::out_of_range("ParticleVector index out of range"); }
+        if (index >= size_) {
+            throw std::out_of_range("ParticleVector index out of range");
+        }
         return data_[index];
     }
     const_reference at(size_type index) const {
-        if (index >= size_) { throw std::out_of_range("ParticleVector index out of range"); }
+        if (index >= size_) {
+            throw std::out_of_range("ParticleVector index out of range");
+        }
         return data_[index];
     }
     reference front() { return at(0); }
@@ -214,8 +258,12 @@ public:
     const_iterator cend() const noexcept { return end(); }
 
     void reserve(size_type requested) {
-        if (requested > max_size()) { throw std::length_error("ParticleVector capacity overflow"); }
-        if (requested <= capacity_) { return; }
+        if (requested > max_size()) {
+            throw std::length_error("ParticleVector capacity overflow");
+        }
+        if (requested <= capacity_) {
+            return;
+        }
         Buffer buffer{allocator_, requested};
         relocate(buffer);
         const auto old_size = size_;
@@ -223,15 +271,15 @@ public:
         adopt(buffer, old_size);
     }
 
-    template <typename... Args>
-    reference emplace_back(Args&&... args) {
+    template <typename... Args> reference emplace_back(Args&&... args) {
         if (size_ < capacity_) {
             Traits::construct(allocator_, data_ + size_, std::forward<Args>(args)...);
             return data_[size_++];
         }
-        if (size_ == max_size()) { throw std::length_error("ParticleVector size overflow"); }
-        const auto next = capacity_ == 0 ? 1
-            : capacity_ > max_size() / 2 ? max_size() : capacity_ * 2;
+        if (size_ == max_size()) {
+            throw std::length_error("ParticleVector size overflow");
+        }
+        const auto next = capacity_ == 0 ? 1 : capacity_ > max_size() / 2 ? max_size() : capacity_ * 2;
         Buffer buffer{allocator_, next};
         // Сначала создаём новый элемент: args могут ссылаться на старый буфер.
         Traits::construct(allocator_, buffer.data + size_, std::forward<Args>(args)...);
@@ -244,33 +292,49 @@ public:
         return back();
     }
 
-    void push_back(const T& value) requires std::is_copy_constructible_v<T> { emplace_back(value); }
+    void push_back(const T& value)
+        requires std::is_copy_constructible_v<T>
+    {
+        emplace_back(value);
+    }
     void push_back(T&& value) { emplace_back(std::move(value)); }
     void pop_back() {
-        if (empty()) { throw std::out_of_range("ParticleVector is empty"); }
+        if (empty()) {
+            throw std::out_of_range("ParticleVector is empty");
+        }
         Traits::destroy(allocator_, data_ + --size_);
     }
     void clear() noexcept {
-        while (size_ != 0) { Traits::destroy(allocator_, data_ + --size_); }
+        while (size_ != 0) {
+            Traits::destroy(allocator_, data_ + --size_);
+        }
     }
-    void resize(size_type count) requires std::default_initializable<T> {
+    void resize(size_type count)
+        requires std::default_initializable<T>
+    {
         if (count < size_) {
-            while (size_ > count) { pop_back(); }
+            while (size_ > count) {
+                pop_back();
+            }
             return;
         }
         reserve(count);
         const auto old_size = size_;
         try {
-            while (size_ < count) { emplace_back(); }
+            while (size_ < count) {
+                emplace_back();
+            }
         } catch (...) {
-            while (size_ > old_size) { pop_back(); }
+            while (size_ > old_size) {
+                pop_back();
+            }
             throw;
         }
     }
 
-    void swap(ParticleVector& other) noexcept(
-        Traits::propagate_on_container_swap::value
-            ? std::is_nothrow_swappable_v<Alloc> : Traits::is_always_equal::value) {
+    void swap(ParticleVector& other) noexcept(Traits::propagate_on_container_swap::value
+                                                  ? std::is_nothrow_swappable_v<Alloc>
+                                                  : Traits::is_always_equal::value) {
         using std::swap;
         if constexpr (Traits::propagate_on_container_swap::value) {
             swap(allocator_, other.allocator_);
@@ -285,7 +349,7 @@ public:
     }
     friend void swap(ParticleVector& a, ParticleVector& b) noexcept(noexcept(a.swap(b))) { a.swap(b); }
 
-private:
+  private:
     void relocate(Buffer& buffer) {
         for (; buffer.prefix < size_; ++buffer.prefix) {
             Traits::construct(allocator_, buffer.data + buffer.prefix,
@@ -294,7 +358,9 @@ private:
     }
     void release_storage() noexcept {
         clear();
-        if (data_ != nullptr) { Traits::deallocate(allocator_, data_, capacity_); }
+        if (data_ != nullptr) {
+            Traits::deallocate(allocator_, data_, capacity_);
+        }
         data_ = nullptr;
         capacity_ = 0;
     }

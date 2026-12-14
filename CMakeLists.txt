@@ -13,6 +13,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)  # compile_commands.json для clangd
 option(PARTICLES_BUILD_TESTS "Собирать тесты (GoogleTest)" ON)
 option(PARTICLES_BUILD_BENCH "Собирать бенчмарки (Google Benchmark)" ON)
 option(PARTICLES_SANITIZE    "ASan + UBSan для своих целей" OFF)
+option(PARTICLES_COVERAGE "Clang source-based coverage (Linux)" OFF)
 option(PARTICLES_NATIVE      "-march=native для своих целей" OFF)
 option(PARTICLES_WARNINGS_AS_ERRORS "Предупреждения своих целей как ошибки" OFF)
 option(PARTICLES_ENABLE_AVX2 "Собирать отдельное AVX2-ядро на x86" ON)

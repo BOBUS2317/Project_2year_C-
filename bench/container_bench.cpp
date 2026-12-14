@@ -20,11 +20,15 @@ template <template <typename, typename> class Vector, typename Allocator, typena
 void fill(benchmark::State& state, const Allocator& allocator, Reset reset, bool reserve) {
     const auto count = static_cast<std::size_t>(state.range(0));
     std::size_t capacity = 0;
-    for (auto _ : state) {
+    for ([[maybe_unused]] auto _ : state) {
         {
             Vector<Particle, Allocator> values{allocator};
-            if (reserve) { values.reserve(count); }
-            for (std::size_t i = 0; i < count; ++i) { values.push_back(value_at(i)); }
+            if (reserve) {
+                values.reserve(count);
+            }
+            for (std::size_t i = 0; i < count; ++i) {
+                values.push_back(value_at(i));
+            }
             capacity = values.capacity();
             auto* pointer = values.data();
             benchmark::DoNotOptimize(pointer);
@@ -49,13 +53,18 @@ void traverse(benchmark::State& state, const Allocator& allocator) {
         values.push_back(value_at(i));
         expected += value_at(i).position.x;
     }
-    for (auto _ : state) {
+    for ([[maybe_unused]] auto _ : state) {
         // Заставляем каждую итерацию читать память заново, без изменения данных.
         benchmark::ClobberMemory();
         double sum = 0;
-        for (const auto& particle : values) { sum += particle.position.x; }
+        for (const auto& particle : values) {
+            sum += particle.position.x;
+        }
         benchmark::DoNotOptimize(sum);
-        if (sum != expected) { state.SkipWithError("Incorrect traversal checksum"); break; }
+        if (sum != expected) {
+            state.SkipWithError("Incorrect traversal checksum");
+            break;
+        }
     }
     state.SetItemsProcessed(state.iterations() * static_cast<std::int64_t>(count));
 }
@@ -64,8 +73,11 @@ template <template <typename, typename> class Vector>
 void run(benchmark::State& state, Memory memory, Scenario scenario) {
     const auto count = static_cast<std::size_t>(state.range(0));
     const auto execute = [&](const auto& allocator, auto reset) {
-        if (scenario == Scenario::Traverse) { traverse<Vector>(state, allocator); }
-        else { fill<Vector>(state, allocator, reset, scenario == Scenario::ReservedFill); }
+        if (scenario == Scenario::Traverse) {
+            traverse<Vector>(state, allocator);
+        } else {
+            fill<Vector>(state, allocator, reset, scenario == Scenario::ReservedFill);
+        }
     };
     if (memory == Memory::Std) {
         execute(std::allocator<Particle>{}, [] { return true; });
@@ -82,10 +94,10 @@ void run(benchmark::State& state, Memory memory, Scenario scenario) {
 }
 
 // Имена явно разделяют контейнер, аллокатор и сценарий; одинаковые N для пар.
-#define PARTICLES_VECTOR_BENCH(Type, Name, Alloc, Operation) \
-    void BM_##Name##_##Alloc##_##Operation(benchmark::State& state) { \
-        run<Type>(state, Memory::Alloc, Scenario::Operation); \
-    } \
+#define PARTICLES_VECTOR_BENCH(Type, Name, Alloc, Operation)                                                 \
+    void BM_##Name##_##Alloc##_##Operation(benchmark::State& state) {                                        \
+        run<Type>(state, Memory::Alloc, Scenario::Operation);                                                \
+    }                                                                                                        \
     BENCHMARK(BM_##Name##_##Alloc##_##Operation)->Arg(1000)->Arg(10000)
 
 PARTICLES_VECTOR_BENCH(particles::ParticleVector, OwnVector, Std, Grow);

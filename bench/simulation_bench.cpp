@@ -20,12 +20,14 @@ void simulation(benchmark::State& state, particles::UpdateBackend backend, bool 
         system.clear();
         std::size_t cursor = 0;
         for (std::size_t i = 0; i < count; ++i) {
-            if (!system.spawn_from_table(cursor, table)) { throw std::runtime_error("Benchmark refill failed"); }
+            if (!system.spawn_from_table(cursor, table)) {
+                throw std::runtime_error("Benchmark refill failed");
+            }
         }
     };
     refill();
     unsigned frames = 0;
-    for (auto _ : state) {
+    for ([[maybe_unused]] auto _ : state) {
         // Равные задачи для обоих ядер; перезапуск вне измерения до смерти искр.
         if (frames == 100) {
             state.PauseTiming();
@@ -45,10 +47,18 @@ void simulation(benchmark::State& state, particles::UpdateBackend backend, bool 
     state.SetItemsProcessed(state.iterations() * static_cast<std::int64_t>(count));
 }
 
-void BM_Smoke_Scalar(benchmark::State& state) { simulation(state, particles::UpdateBackend::scalar, false); }
-void BM_Smoke_AVX2(benchmark::State& state) { simulation(state, particles::UpdateBackend::avx2, false); }
-void BM_Sparks_Scalar(benchmark::State& state) { simulation(state, particles::UpdateBackend::scalar, true); }
-void BM_Sparks_AVX2(benchmark::State& state) { simulation(state, particles::UpdateBackend::avx2, true); }
+void BM_Smoke_Scalar(benchmark::State& state) {
+    simulation(state, particles::UpdateBackend::scalar, false);
+}
+void BM_Smoke_AVX2(benchmark::State& state) {
+    simulation(state, particles::UpdateBackend::avx2, false);
+}
+void BM_Sparks_Scalar(benchmark::State& state) {
+    simulation(state, particles::UpdateBackend::scalar, true);
+}
+void BM_Sparks_AVX2(benchmark::State& state) {
+    simulation(state, particles::UpdateBackend::avx2, true);
+}
 BENCHMARK(BM_Smoke_Scalar)->Arg(10000)->Arg(10003)->Arg(100000);
 BENCHMARK(BM_Smoke_AVX2)->Arg(10000)->Arg(10003)->Arg(100000);
 BENCHMARK(BM_Sparks_Scalar)->Arg(10000)->Arg(10003)->Arg(100000);

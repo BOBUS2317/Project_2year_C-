@@ -13,16 +13,18 @@ using namespace particles;
 void same_block(const ParticleBlock& expected, const ParticleBlock& actual) {
     EXPECT_EQ(actual.valid_mask, expected.valid_mask);
     EXPECT_EQ(actual.alive_mask, expected.alive_mask);
-    std::apply([&](const auto&... field) {
-        const auto compare = [&](const BlockField& entry) {
-            for (std::size_t i = 0; i < kParticleLanes; ++i) {
-                EXPECT_EQ(std::bit_cast<std::uint32_t>((actual.*entry.member)[i]),
-                          std::bit_cast<std::uint32_t>((expected.*entry.member)[i]))
-                    << entry.name << " lane=" << i;
-            }
-        };
-        (compare(field), ...);
-    }, kBlockFields);
+    std::apply(
+        [&](const auto&... field) {
+            const auto compare = [&](const BlockField& entry) {
+                for (std::size_t i = 0; i < kParticleLanes; ++i) {
+                    EXPECT_EQ(std::bit_cast<std::uint32_t>((actual.*entry.member)[i]),
+                              std::bit_cast<std::uint32_t>((expected.*entry.member)[i]))
+                        << entry.name << " lane=" << i;
+                }
+            };
+            (compare(field), ...);
+        },
+        kBlockFields);
 }
 
 void compare_step(const ParticleBlock& input, const UpdateConfig& config, float dt) {
@@ -74,7 +76,9 @@ TEST(UpdateBackend, AutomaticSelectionAndUnavailableRequests) {
 }
 
 TEST(SimdUpdate, EveryMaskAndTailPreservesInactiveFieldsExactly) {
-    if (!avx2_available()) { GTEST_SKIP() << "AVX2 unavailable"; }
+    if (!avx2_available()) {
+        GTEST_SKIP() << "AVX2 unavailable";
+    }
     for (std::size_t lanes = 0; lanes <= kParticleLanes; ++lanes) {
         for (unsigned mask = 0; mask <= 255; ++mask) {
             auto block = make_particle_block(lanes);
@@ -83,7 +87,9 @@ TEST(SimdUpdate, EveryMaskAndTailPreservesInactiveFieldsExactly) {
             });
             set_alive_mask(block, static_cast<LaneMask>(mask));
             for (std::size_t i = 0; i < lanes; ++i) {
-                if (lane_alive(block, i)) { store_particle(block, i, sample()); }
+                if (lane_alive(block, i)) {
+                    store_particle(block, i, sample());
+                }
             }
             compare_step(block, kSparksPreset.update, 0.2f);
         }
@@ -91,7 +97,9 @@ TEST(SimdUpdate, EveryMaskAndTailPreservesInactiveFieldsExactly) {
 }
 
 TEST(SimdUpdate, RandomFullBlocksMatchAllFieldsBitForBit) {
-    if (!avx2_available()) { GTEST_SKIP() << "AVX2 unavailable"; }
+    if (!avx2_available()) {
+        GTEST_SKIP() << "AVX2 unavailable";
+    }
     std::mt19937 engine{12345};
     std::uniform_real_distribution<float> motion{-10000, 10000};
     std::uniform_real_distribution<float> life{0.001f, 10};
@@ -100,19 +108,24 @@ TEST(SimdUpdate, RandomFullBlocksMatchAllFieldsBitForBit) {
     for (int iteration = 0; iteration < 1000; ++iteration) {
         auto block = make_particle_block();
         for (std::size_t i = 0; i < kParticleLanes; ++i) {
-            store_particle(block, i, Particle{{motion(engine), motion(engine), motion(engine)},
-                {motion(engine), motion(engine), motion(engine)}, life(engine),
-                {unit(engine), unit(engine), unit(engine), unit(engine)}});
+            store_particle(block, i,
+                           Particle{{motion(engine), motion(engine), motion(engine)},
+                                    {motion(engine), motion(engine), motion(engine)},
+                                    life(engine),
+                                    {unit(engine), unit(engine), unit(engine), unit(engine)}});
         }
         set_alive_mask(block, 255);
         const UpdateConfig config{{motion(engine), motion(engine), motion(engine)},
-            unit(engine) * 10, {unit(engine), unit(engine), unit(engine), unit(engine)}};
+                                  unit(engine) * 10,
+                                  {unit(engine), unit(engine), unit(engine), unit(engine)}};
         compare_step(block, config, time(engine));
     }
 }
 
 TEST(SimdUpdate, NumericalFailureInEitherHalfPreservesUncommittedCoordinates) {
-    if (!avx2_available()) { GTEST_SKIP() << "AVX2 unavailable"; }
+    if (!avx2_available()) {
+        GTEST_SKIP() << "AVX2 unavailable";
+    }
     for (std::size_t bad_lane = 0; bad_lane < kParticleLanes; ++bad_lane) {
         auto block = make_particle_block();
         for (std::size_t i = 0; i < kParticleLanes; ++i) {
@@ -127,7 +140,9 @@ TEST(SimdUpdate, NumericalFailureInEitherHalfPreservesUncommittedCoordinates) {
 }
 
 TEST(SimdUpdate, ExtremeFiniteInputsSubnormalsAndZeroSteps) {
-    if (!avx2_available()) { GTEST_SKIP() << "AVX2 unavailable"; }
+    if (!avx2_available()) {
+        GTEST_SKIP() << "AVX2 unavailable";
+    }
     const auto max = std::numeric_limits<float>::max();
     const auto tiny = std::numeric_limits<float>::denorm_min();
     for (float dt : {0.0f, -0.0f, tiny, 0.125f, max}) {
@@ -141,7 +156,9 @@ TEST(SimdUpdate, ExtremeFiniteInputsSubnormalsAndZeroSteps) {
 }
 
 TEST(SimdUpdate, PublicSystemsKeepPoolAndHandlesConsistentAcrossManyFrames) {
-    if (!avx2_available()) { GTEST_SKIP() << "AVX2 unavailable"; }
+    if (!avx2_available()) {
+        GTEST_SKIP() << "AVX2 unavailable";
+    }
     for (const auto& preset : {kSmokePreset, kSparksPreset}) {
         const auto table = generate_initial_states<64>(preset.emitter, 19u);
         ParticleSystem scalar{65, preset.update, UpdateBackend::scalar};
@@ -186,12 +203,14 @@ TEST(SimdUpdate, TenThousandParticlesPlusTailUseOneUniversalSystem) {
     EXPECT_TRUE(automatic.pool().validate_invariants());
 }
 
+// Проверяем контракт владения, включая допустимые операции после move.
+// NOLINTBEGIN(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 TEST(SimdUpdate, InvalidTimeAndBackendSwitchDoNotChangeParticleState) {
     ParticleSystem system{8};
     const auto first = system.spawn(sample());
     ASSERT_TRUE(first);
-    for (float dt : {-1.0f, std::numeric_limits<float>::infinity(),
-                     std::numeric_limits<float>::quiet_NaN()}) {
+    for (float dt :
+         {-1.0f, std::numeric_limits<float>::infinity(), std::numeric_limits<float>::quiet_NaN()}) {
         EXPECT_THROW(static_cast<void>(system.update(dt)), std::invalid_argument);
         EXPECT_EQ(system.get(*first)->position.x, 1);
     }
@@ -205,4 +224,5 @@ TEST(SimdUpdate, InvalidTimeAndBackendSwitchDoNotChangeParticleState) {
     EXPECT_EQ(moved.update(0.5f).updated, 1u);
     EXPECT_EQ(moved.get(*first)->lifetime, 1.5f);
 }
+// NOLINTEND(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 } // namespace

@@ -1,0 +1,233 @@
+{
+  "metric": "LLVM executable source lines",
+  "covered": 2221,
+  "count": 2477,
+  "percent": 89.66491723859508,
+  "minimum": 70,
+  "files": [
+    {
+      "file": "include/particles/aligned_memory.hpp",
+      "lines": {
+        "count": 37,
+        "covered": 34,
+        "percent": 91.8918918918919
+      }
+    },
+    {
+      "file": "include/particles/arena_allocator.hpp",
+      "lines": {
+        "count": 61,
+        "covered": 57,
+        "percent": 93.44262295081968
+      }
+    },
+    {
+      "file": "include/particles/educational/smart_ptr.hpp",
+      "lines": {
+        "count": 161,
+        "covered": 155,
+        "percent": 96.27329192546584
+      }
+    },
+    {
+      "file": "include/particles/initial_state.hpp",
+      "lines": {
+        "count": 53,
+        "covered": 50,
+        "percent": 94.33962264150944
+      }
+    },
+    {
+      "file": "include/particles/intrusive_list.hpp",
+      "lines": {
+        "count": 151,
+        "covered": 141,
+        "percent": 93.37748344370861
+      }
+    },
+    {
+      "file": "include/particles/particle_block.hpp",
+      "lines": {
+        "count": 77,
+        "covered": 62,
+        "percent": 80.51948051948052
+      }
+    },
+    {
+      "file": "include/particles/particle_handle.hpp",
+      "lines": {
+        "count": 1,
+        "covered": 1,
+        "percent": 100
+      }
+    },
+    {
+      "file": "include/particles/particle_handle_hash.hpp",
+      "lines": {
+        "count": 7,
+        "covered": 7,
+        "percent": 100
+      }
+    },
+    {
+      "file": "include/particles/particle_pool.hpp",
+      "lines": {
+        "count": 214,
+        "covered": 197,
+        "percent": 92.05607476635514
+      }
+    },
+    {
+      "file": "include/particles/particle_system.hpp",
+      "lines": {
+        "count": 58,
+        "covered": 58,
+        "percent": 100
+      }
+    },
+    {
+      "file": "include/particles/particle_vector.hpp",
+      "lines": {
+        "count": 240,
+        "covered": 225,
+        "percent": 93.75
+      }
+    },
+    {
+      "file": "include/particles/pool_allocator.hpp",
+      "lines": {
+        "count": 55,
+        "covered": 51,
+        "percent": 92.72727272727272
+      }
+    },
+    {
+      "file": "include/particles/pool_stl_allocator.hpp",
+      "lines": {
+        "count": 102,
+        "covered": 94,
+        "percent": 92.15686274509804
+      }
+    },
+    {
+      "file": "include/particles/scalar_update.hpp",
+      "lines": {
+        "count": 62,
+        "covered": 62,
+        "percent": 100
+      }
+    },
+    {
+      "file": "include/particles/suik_image.hpp",
+      "lines": {
+        "count": 11,
+        "covered": 11,
+        "percent": 100
+      }
+    },
+    {
+      "file": "include/particles/update_backend.hpp",
+      "lines": {
+        "count": 3,
+        "covered": 3,
+        "percent": 100
+      }
+    },
+    {
+      "file": "include/particles/update_config.hpp",
+      "lines": {
+        "count": 15,
+        "covered": 15,
+        "percent": 100
+      }
+    },
+    {
+      "file": "src/engine.cpp",
+      "lines": {
+        "count": 112,
+        "covered": 99,
+        "percent": 88.39285714285714
+      }
+    },
+    {
+      "file": "src/image_processor.cpp",
+      "lines": {
+        "count": 207,
+        "covered": 200,
+        "percent": 96.61835748792271
+      }
+    },
+    {
+      "file": "src/particle_renderer.cpp",
+      "lines": {
+        "count": 129,
+        "covered": 127,
+        "percent": 98.44961240310077
+      }
+    },
+    {
+      "file": "src/suik_image.cpp",
+      "lines": {
+        "count": 181,
+        "covered": 171,
+        "percent": 94.47513812154696
+      }
+    },
+    {
+      "file": "src/update_avx2.cpp",
+      "lines": {
+        "count": 79,
+        "covered": 79,
+        "percent": 100
+      }
+    },
+    {
+      "file": "src/update_backend.cpp",
+      "lines": {
+        "count": 56,
+        "covered": 51,
+        "percent": 91.07142857142857
+      }
+    },
+    {
+      "file": "src/cli.cpp",
+      "lines": {
+        "count": 184,
+        "covered": 158,
+        "percent": 85.86956521739131
+      }
+    },
+    {
+      "file": "src/main.cpp",
+      "lines": {
+        "count": 71,
+        "covered": 0,
+        "percent": 0
+      }
+    },
+    {
+      "file": "src/render_demo.cpp",
+      "lines": {
+        "count": 144,
+        "covered": 107,
+        "percent": 74.30555555555556
+      }
+    },
+    {
+      "file": "src/demo_main.cpp",
+      "lines": {
+        "count": 3,
+        "covered": 3,
+        "percent": 100
+      }
+    },
+    {
+      "file": "src/render_main.cpp",
+      "lines": {
+        "count": 3,
+        "covered": 3,
+        "percent": 100
+      }
+    }
+  ]
+}

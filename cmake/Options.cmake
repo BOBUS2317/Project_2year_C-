@@ -41,6 +41,17 @@ function(particles_apply_options target)
         target_link_options(${target} PUBLIC ${_san})
     endif()
 
+    if(PARTICLES_COVERAGE)
+        if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang" OR WIN32)
+            message(FATAL_ERROR "PARTICLES_COVERAGE requires Clang on Linux")
+        endif()
+        if(PARTICLES_SANITIZE)
+            message(FATAL_ERROR "Use separate coverage and sanitizer builds")
+        endif()
+        target_compile_options(${target} PUBLIC -fprofile-instr-generate -fcoverage-mapping)
+        target_link_options(${target} PUBLIC -fprofile-instr-generate -fcoverage-mapping)
+    endif()
+
     if(PARTICLES_NATIVE)
         if(MSVC)
             message(FATAL_ERROR

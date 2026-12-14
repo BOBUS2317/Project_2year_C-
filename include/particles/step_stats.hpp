@@ -7,4 +7,4 @@ struct StepStats {
     std::size_t numerical_failures = 0;
 };
 
-}
+} // namespace particles

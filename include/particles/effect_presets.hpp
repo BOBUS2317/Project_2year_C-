@@ -21,7 +21,9 @@ inline constexpr EffectPreset kSparksPreset{
 
 static_assert(is_valid_config(kSmokePreset.emitter) && is_valid_update_config(kSmokePreset.update));
 static_assert(is_valid_config(kSparksPreset.emitter) && is_valid_update_config(kSparksPreset.update));
-inline constexpr auto kSmokeInitialStates = generate_initial_states<kInitialStateCount>(kSmokePreset.emitter, 42u);
-inline constexpr auto kSparksInitialStates = generate_initial_states<kInitialStateCount>(kSparksPreset.emitter, 17u);
+inline constexpr auto kSmokeInitialStates =
+    generate_initial_states<kInitialStateCount>(kSmokePreset.emitter, 42u);
+inline constexpr auto kSparksInitialStates =
+    generate_initial_states<kInitialStateCount>(kSparksPreset.emitter, 17u);
 
 } // namespace particles

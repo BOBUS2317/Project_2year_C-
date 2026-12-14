@@ -61,8 +61,12 @@ constexpr std::uint64_t kAlphaScale = 255 * kOpacityScale;
 
 Pixel blend(Pixel dst, Pixel src, std::uint64_t opacity) noexcept {
     const auto alpha = static_cast<std::uint64_t>(src.a) * opacity;
-    if (alpha == 0) { return dst; }
-    if (alpha == kAlphaScale) { return src; }
+    if (alpha == 0) {
+        return dst;
+    }
+    if (alpha == kAlphaScale) {
+        return src;
+    }
     const auto inverse = kAlphaScale - alpha;
     if (dst.a == 255) {
         const auto mix = [=](std::uint64_t d, std::uint64_t s) {
@@ -72,8 +76,8 @@ Pixel blend(Pixel dst, Pixel src, std::uint64_t opacity) noexcept {
     }
     const auto alpha_numerator = alpha * 255 + dst.a * inverse;
     const auto mix = [=](std::uint64_t d, std::uint64_t s) {
-        return static_cast<std::uint8_t>((s * alpha * 255 + d * dst.a * inverse
-                                         + alpha_numerator / 2) / alpha_numerator);
+        return static_cast<std::uint8_t>((s * alpha * 255 + d * dst.a * inverse + alpha_numerator / 2) /
+                                         alpha_numerator);
     };
     return {mix(dst.r, src.r), mix(dst.g, src.g), mix(dst.b, src.b),
             static_cast<std::uint8_t>((alpha_numerator + kAlphaScale / 2) / kAlphaScale)};
@@ -93,10 +97,10 @@ struct OverlayJob {
         }
         opacity = static_cast<std::uint64_t>(std::lround(value * static_cast<double>(kOpacityScale)));
         // Сначала отсечение: даже INT64_MIN не попадёт в отрицание/вычитание.
-        if (opacity == 0 || dst.empty() || src.empty()
-            || x <= -static_cast<std::int64_t>(src.width())
-            || y <= -static_cast<std::int64_t>(src.height())
-            || x >= dst.width() || y >= dst.height()) { return; }
+        if (opacity == 0 || dst.empty() || src.empty() || x <= -static_cast<std::int64_t>(src.width()) ||
+            y <= -static_cast<std::int64_t>(src.height()) || x >= dst.width() || y >= dst.height()) {
+            return;
+        }
         dx = static_cast<std::size_t>(std::max<std::int64_t>(0, x));
         dy = static_cast<std::size_t>(std::max<std::int64_t>(0, y));
         sx = static_cast<std::size_t>(std::max<std::int64_t>(0, -x));
@@ -140,7 +144,9 @@ void overlay(Image& destination, const Image& source, std::int64_t x, std::int64
 struct ImageProcessor::Impl {
     using Task = void (*)(void*, std::size_t, std::size_t) noexcept;
     static std::size_t validate_count(std::size_t value) {
-        if (value == 0 || value > 64) { throw std::invalid_argument("Threads must be in [1,64]"); }
+        if (value == 0 || value > 64) {
+            throw std::invalid_argument("Threads must be in [1,64]");
+        }
         return value;
     }
 
@@ -162,10 +168,14 @@ struct ImageProcessor::Impl {
                 workers.emplace_back([this, id] {
                     // Ни один worker не входит в barrier до успешного запуска всех.
                     startup.wait();
-                    if (abort_startup) { return; }
+                    if (abort_startup) {
+                        return;
+                    }
                     for (;;) {
                         phase.arrive_and_wait(); // Публикация job / остановки.
-                        if (stopping) { return; }
+                        if (stopping) {
+                            return;
+                        }
                         apply(id);
                         phase.arrive_and_wait(); // Все записи завершены.
                     }
@@ -188,14 +198,16 @@ struct ImageProcessor::Impl {
         }
     }
 
-    void apply(std::size_t id) noexcept {
-        task(context, rows * id / count, rows * (id + 1) / count);
-    }
+    void apply(std::size_t id) noexcept { task(context, rows * id / count, rows * (id + 1) / count); }
 
-    template<class Job>
-    void run(Job& job, std::size_t height) noexcept {
-        if (height == 0) { return; }
-        if (count == 1) { job.apply(0, height); return; }
+    template <class Job> void run(Job& job, std::size_t height) noexcept {
+        if (height == 0) {
+            return;
+        }
+        if (count == 1) {
+            job.apply(0, height);
+            return;
+        }
         task = [](void* data, std::size_t begin, std::size_t end) noexcept {
             static_cast<Job*>(data)->apply(begin, end);
         };
@@ -213,11 +225,15 @@ ImageProcessor::ImageProcessor(ImageProcessor&&) noexcept = default;
 ImageProcessor& ImageProcessor::operator=(ImageProcessor&&) noexcept = default;
 
 ImageProcessor::Impl& ImageProcessor::implementation() {
-    if (!impl_) { throw std::logic_error("ImageProcessor has been moved from"); }
+    if (!impl_) {
+        throw std::logic_error("ImageProcessor has been moved from");
+    }
     return *impl_;
 }
 
-std::size_t ImageProcessor::thread_count() const noexcept { return impl_ ? impl_->count : 0; }
+std::size_t ImageProcessor::thread_count() const noexcept {
+    return impl_ ? impl_->count : 0;
+}
 
 void ImageProcessor::adjust_brightness(Image& image, int offset) {
     auto& executor = implementation();
@@ -233,8 +249,8 @@ void ImageProcessor::tint(Image& image, Tint factors) {
     executor.run(job, image.height());
 }
 
-void ImageProcessor::overlay(Image& destination, const Image& source,
-                             std::int64_t x, std::int64_t y, double opacity) {
+void ImageProcessor::overlay(Image& destination, const Image& source, std::int64_t x, std::int64_t y,
+                             double opacity) {
     auto& executor = implementation();
     OverlayJob job(destination, source, x, y, opacity);
     executor.run(job, job.height);

@@ -1,13 +1,11 @@
 #pragma once
 
-#include <particles/scalar_update.hpp>
 #include <particles/backend_type.hpp>
+#include <particles/scalar_update.hpp>
 
 #include <cstdint>
 
 namespace particles {
-
-
 
 [[nodiscard]] bool avx2_available() noexcept;
 // automatic разрешается в конкретное ядро; недоступное явное avx2 — ошибка.

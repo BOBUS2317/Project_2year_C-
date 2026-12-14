@@ -66,9 +66,13 @@ TEST(ParticleVector, GrowthMatchesStandardVectorAndReservePreservesAddresses) {
 
 TEST(ParticleVector, IteratorsSupportAlgorithmsArithmeticAndConstAccess) {
     IntVector values;
-    for (int value : {3, 1, 2}) { values.push_back(value); }
+    for (int value : {3, 1, 2}) {
+        values.push_back(value);
+    }
     std::ranges::sort(values);
-    for (auto& value : values) { value *= 10; }
+    for (auto& value : values) {
+        value *= 10;
+    }
     const auto& constant = values;
     EXPECT_EQ(constant.front(), 10);
     EXPECT_EQ(constant.back(), 30);
@@ -97,6 +101,8 @@ TEST(ParticleVector, SelfReferencingAppendSurvivesReallocation) {
     EXPECT_EQ(values.back(), "hello");
 }
 
+// Проверяем контракт владения, включая допустимые операции после move.
+// NOLINTBEGIN(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 TEST(ParticleVector, CopiesAreIndependentAndMovesTransferOwnership) {
     IntVector first;
     first.push_back(1);
@@ -119,6 +125,7 @@ TEST(ParticleVector, CopiesAreIndependentAndMovesTransferOwnership) {
     EXPECT_EQ(second.data(), address);
     EXPECT_TRUE(moved.empty());
 }
+// NOLINTEND(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 
 TEST(ParticleVector, SupportsMoveOnlyElementsAndResize) {
     ParticleVector<std::unique_ptr<int>> values;
@@ -143,12 +150,18 @@ struct Fragile {
         if (n == 99 || (n == 0 && defaults_before_throw == 0)) {
             throw std::runtime_error("constructor failed");
         }
-        if (n == 0 && defaults_before_throw > 0) { --defaults_before_throw; }
+        if (n == 0 && defaults_before_throw > 0) {
+            --defaults_before_throw;
+        }
         ++alive;
     }
     Fragile(const Fragile& other) : value(other.value) {
-        if (copies_before_throw == 0) { throw std::runtime_error("copy failed"); }
-        if (copies_before_throw > 0) { --copies_before_throw; }
+        if (copies_before_throw == 0) {
+            throw std::runtime_error("copy failed");
+        }
+        if (copies_before_throw > 0) {
+            --copies_before_throw;
+        }
         ++alive;
     }
     Fragile(Fragile&& other) noexcept(false) : value(other.value) {
@@ -227,6 +240,8 @@ TEST(ParticleVector, RejectsLengthOverflowBeforeAllocation) {
     EXPECT_TRUE(values.empty());
 }
 
+// Проверяем контракт владения, включая допустимые операции после move.
+// NOLINTBEGIN(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 TEST(ParticleVector, ArenaPropagationAndLifetime) {
     particles::Arena first{4096};
     particles::Arena second{4096};
@@ -247,24 +262,26 @@ TEST(ParticleVector, ArenaPropagationAndLifetime) {
     EXPECT_TRUE(first.try_reset());
     EXPECT_TRUE(second.try_reset());
 }
+// NOLINTEND(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 
 // Stateful allocator без propagation: перенос между разными ресурсами должен
 // создавать новый буфер, а не передавать чужой адрес не тому аллокатору.
-template <typename T>
-struct NonPropagating {
+template <typename T> struct NonPropagating {
     template <typename U> friend struct NonPropagating;
     using value_type = T;
     particles::ArenaAllocator<T> allocator;
     NonPropagating() = default;
     explicit NonPropagating(const particles::Arena& arena) : allocator(arena) {}
-    template <typename U>
-    NonPropagating(const NonPropagating<U>& other) : allocator(other.allocator) {}
+    template <typename U> NonPropagating(const NonPropagating<U>& other) : allocator(other.allocator) {}
     T* allocate(std::size_t n) { return allocator.allocate(n); }
     void deallocate(T* p, std::size_t n) noexcept { allocator.deallocate(p, n); }
-    template <typename U>
-    bool operator==(const NonPropagating<U>& other) const { return allocator == other.allocator; }
+    template <typename U> bool operator==(const NonPropagating<U>& other) const {
+        return allocator == other.allocator;
+    }
 };
 
+// Проверяем контракт владения, включая допустимые операции после move.
+// NOLINTBEGIN(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 TEST(ParticleVector, UnequalNonPropagatingAllocatorsRelocateAndRejectSwap) {
     particles::Arena first{4096};
     particles::Arena second{4096};
@@ -286,6 +303,7 @@ TEST(ParticleVector, UnequalNonPropagatingAllocatorsRelocateAndRejectSwap) {
     EXPECT_EQ(first.outstanding_allocations(), 0u);
     EXPECT_EQ(second.outstanding_allocations(), 0u);
 }
+// NOLINTEND(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 
 TEST(ParticleVector, ArenaExhaustionKeepsExistingBuffer) {
     particles::Arena arena{64};
@@ -299,6 +317,8 @@ TEST(ParticleVector, ArenaExhaustionKeepsExistingBuffer) {
     EXPECT_EQ(arena.outstanding_allocations(), 1u);
 }
 
+// Проверяем контракт владения, включая допустимые операции после move.
+// NOLINTBEGIN(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 TEST(ParticleVector, EqualNonPropagatingAllocatorsCanTransferStorageAndSwap) {
     particles::Arena arena{4096};
     using Vector = ParticleVector<int, NonPropagating<int>>;
@@ -313,14 +333,15 @@ TEST(ParticleVector, EqualNonPropagatingAllocatorsCanTransferStorageAndSwap) {
     EXPECT_EQ(first.at(0), 1);
     EXPECT_TRUE(second.empty());
 }
+// NOLINTEND(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 
-template <typename T>
-struct CopyPropagating : NonPropagating<T> {
+template <typename T> struct CopyPropagating : NonPropagating<T> {
     using value_type = T;
     using propagate_on_container_copy_assignment = std::true_type;
     using NonPropagating<T>::NonPropagating;
-    template <typename U>
-    struct rebind { using other = CopyPropagating<U>; };
+    template <typename U> struct rebind {
+        using other = CopyPropagating<U>;
+    };
 };
 
 TEST(ParticleVector, CopyPropagationReplacesAllocatorAndReturnsOldBuffer) {

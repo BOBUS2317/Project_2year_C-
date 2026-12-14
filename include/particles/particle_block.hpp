@@ -66,14 +66,14 @@ inline constexpr auto kBlockFields = std::make_tuple(
     BlockField{"color_g", &ParticleBlock::color_g, offsetof(ParticleBlock, color_g)},
     BlockField{"color_b", &ParticleBlock::color_b, offsetof(ParticleBlock, color_b)},
     BlockField{"color_a", &ParticleBlock::color_a, offsetof(ParticleBlock, color_a)},
-    BlockField{"initial_lifetime", &ParticleBlock::initial_lifetime, offsetof(ParticleBlock, initial_lifetime)},
+    BlockField{"initial_lifetime", &ParticleBlock::initial_lifetime,
+               offsetof(ParticleBlock, initial_lifetime)},
     BlockField{"initial_color_r", &ParticleBlock::initial_color_r, offsetof(ParticleBlock, initial_color_r)},
     BlockField{"initial_color_g", &ParticleBlock::initial_color_g, offsetof(ParticleBlock, initial_color_g)},
     BlockField{"initial_color_b", &ParticleBlock::initial_color_b, offsetof(ParticleBlock, initial_color_b)},
     BlockField{"initial_color_a", &ParticleBlock::initial_color_a, offsetof(ParticleBlock, initial_color_a)});
 
-template <typename Function>
-constexpr void for_each_block_field(ParticleBlock& block, Function&& function) {
+template <typename Function> constexpr void for_each_block_field(ParticleBlock& block, Function&& function) {
     std::apply([&](const auto&... field) { (function(field, block.*(field.member)), ...); }, kBlockFields);
 }
 template <typename Function>
@@ -83,17 +83,18 @@ constexpr void for_each_block_field(const ParticleBlock& block, Function&& funct
 
 namespace detail {
 
-template <typename B>
-constexpr bool block_arrays_aligned() {
+template <typename B> constexpr bool block_arrays_aligned() {
     const std::array offsets{
-        offsetof(B, position_x), offsetof(B, position_y), offsetof(B, position_z),
-        offsetof(B, velocity_x), offsetof(B, velocity_y), offsetof(B, velocity_z),
-        offsetof(B, lifetime), offsetof(B, color_r), offsetof(B, color_g),
-        offsetof(B, color_b), offsetof(B, color_a), offsetof(B, initial_lifetime),
-        offsetof(B, initial_color_r), offsetof(B, initial_color_g),
-        offsetof(B, initial_color_b), offsetof(B, initial_color_a)};
+        offsetof(B, position_x),      offsetof(B, position_y),      offsetof(B, position_z),
+        offsetof(B, velocity_x),      offsetof(B, velocity_y),      offsetof(B, velocity_z),
+        offsetof(B, lifetime),        offsetof(B, color_r),         offsetof(B, color_g),
+        offsetof(B, color_b),         offsetof(B, color_a),         offsetof(B, initial_lifetime),
+        offsetof(B, initial_color_r), offsetof(B, initial_color_g), offsetof(B, initial_color_b),
+        offsetof(B, initial_color_a)};
     for (auto offset : offsets) {
-        if (offset % kSimdAlignment != 0) { return false; }
+        if (offset % kSimdAlignment != 0) {
+            return false;
+        }
     }
     return true;
 }
@@ -101,39 +102,36 @@ constexpr bool block_arrays_aligned() {
 } // namespace detail
 
 template <typename B>
-concept SimdBlock = std::is_trivial_v<B> && std::is_standard_layout_v<B>
-    && requires(B& block) {
-        { B::kLanes } -> std::convertible_to<std::size_t>;
-        { block.position_x } -> std::same_as<BlockArray&>;
-        { block.position_y } -> std::same_as<BlockArray&>;
-        { block.position_z } -> std::same_as<BlockArray&>;
-        { block.velocity_x } -> std::same_as<BlockArray&>;
-        { block.velocity_y } -> std::same_as<BlockArray&>;
-        { block.velocity_z } -> std::same_as<BlockArray&>;
-        { block.lifetime } -> std::same_as<BlockArray&>;
-        { block.color_r } -> std::same_as<BlockArray&>;
-        { block.color_g } -> std::same_as<BlockArray&>;
-        { block.color_b } -> std::same_as<BlockArray&>;
-        { block.color_a } -> std::same_as<BlockArray&>;
-        { block.initial_lifetime } -> std::same_as<BlockArray&>;
-        { block.initial_color_r } -> std::same_as<BlockArray&>;
-        { block.initial_color_g } -> std::same_as<BlockArray&>;
-        { block.initial_color_b } -> std::same_as<BlockArray&>;
-        { block.initial_color_a } -> std::same_as<BlockArray&>;
-        { block.valid_mask } -> std::same_as<LaneMask&>;
-        { block.alive_mask } -> std::same_as<LaneMask&>;
-        { block.active_hook } -> std::same_as<IntrusiveHook&>;
-        { block.available_hook } -> std::same_as<IntrusiveHook&>;
-    } && B::kLanes == kParticleLanes && alignof(B) >= kSimdAlignment
-      && detail::block_arrays_aligned<B>();
+concept SimdBlock = std::is_trivial_v<B> && std::is_standard_layout_v<B> && requires(B& block) {
+    { B::kLanes } -> std::convertible_to<std::size_t>;
+    { block.position_x } -> std::same_as<BlockArray&>;
+    { block.position_y } -> std::same_as<BlockArray&>;
+    { block.position_z } -> std::same_as<BlockArray&>;
+    { block.velocity_x } -> std::same_as<BlockArray&>;
+    { block.velocity_y } -> std::same_as<BlockArray&>;
+    { block.velocity_z } -> std::same_as<BlockArray&>;
+    { block.lifetime } -> std::same_as<BlockArray&>;
+    { block.color_r } -> std::same_as<BlockArray&>;
+    { block.color_g } -> std::same_as<BlockArray&>;
+    { block.color_b } -> std::same_as<BlockArray&>;
+    { block.color_a } -> std::same_as<BlockArray&>;
+    { block.initial_lifetime } -> std::same_as<BlockArray&>;
+    { block.initial_color_r } -> std::same_as<BlockArray&>;
+    { block.initial_color_g } -> std::same_as<BlockArray&>;
+    { block.initial_color_b } -> std::same_as<BlockArray&>;
+    { block.initial_color_a } -> std::same_as<BlockArray&>;
+    { block.valid_mask } -> std::same_as<LaneMask&>;
+    { block.alive_mask } -> std::same_as<LaneMask&>;
+    { block.active_hook } -> std::same_as<IntrusiveHook&>;
+    { block.available_hook } -> std::same_as<IntrusiveHook&>;
+} && B::kLanes == kParticleLanes && alignof(B) >= kSimdAlignment && detail::block_arrays_aligned<B>();
 
 static_assert(sizeof(float) == 4);
 static_assert(SimdBlock<ParticleBlock>);
 static_assert(alignof(ParticleBlock) == kBlockAlignment);
 static_assert(sizeof(ParticleBlock) % kBlockAlignment == 0);
-static_assert(std::apply([](const auto&... field) {
-    return ((field.offset % kSimdAlignment == 0) && ...);
-}, kBlockFields));
+static_assert(std::apply([](const auto&... field) { return ((field.offset % kSimdAlignment == 0) && ...); },
+                         kBlockFields));
 
 // Деление с округлением вверх без потенциального переполнения count+7.
 [[nodiscard]] constexpr std::size_t particle_block_count(std::size_t count) noexcept {
@@ -158,11 +156,12 @@ static_assert(std::apply([](const auto&... field) {
     return lane_exists(block, lane) && (static_cast<unsigned>(block.alive_mask) & (1u << lane)) != 0;
 }
 [[nodiscard]] constexpr LaneMask free_lane_mask(const ParticleBlock& block) noexcept {
-    return static_cast<LaneMask>(static_cast<unsigned>(block.valid_mask)
-        & ~static_cast<unsigned>(block.alive_mask));
+    return static_cast<LaneMask>(static_cast<unsigned>(block.valid_mask) &
+                                 ~static_cast<unsigned>(block.alive_mask));
 }
 [[nodiscard]] constexpr std::size_t alive_lane_count(const ParticleBlock& block) noexcept {
-    return static_cast<std::size_t>(std::popcount(static_cast<unsigned>(block.alive_mask & block.valid_mask)));
+    return static_cast<std::size_t>(
+        std::popcount(static_cast<unsigned>(block.alive_mask & block.valid_mask)));
 }
 // Только низкоуровневая маска. Членство списков будет обновлять ParticlePool.
 constexpr void set_alive_mask(ParticleBlock& block, LaneMask mask) noexcept {
@@ -172,7 +171,9 @@ constexpr void set_alive_mask(ParticleBlock& block, LaneMask mask) noexcept {
 // Записывает стартовое состояние и снимки рождения; не активирует дорожку.
 // Семантическую валидацию частицы выполняет слой генерации/будущего пула.
 constexpr void store_particle(ParticleBlock& block, std::size_t lane, const Particle& particle) {
-    if (!lane_exists(block, lane)) { throw std::out_of_range("Invalid ParticleBlock lane"); }
+    if (!lane_exists(block, lane)) {
+        throw std::out_of_range("Invalid ParticleBlock lane");
+    }
     block.position_x[lane] = particle.position.x;
     block.position_y[lane] = particle.position.y;
     block.position_z[lane] = particle.position.z;
@@ -187,7 +188,9 @@ constexpr void store_particle(ParticleBlock& block, std::size_t lane, const Part
 }
 
 [[nodiscard]] constexpr Particle load_particle(const ParticleBlock& block, std::size_t lane) {
-    if (!lane_exists(block, lane)) { throw std::out_of_range("Invalid ParticleBlock lane"); }
+    if (!lane_exists(block, lane)) {
+        throw std::out_of_range("Invalid ParticleBlock lane");
+    }
     return Particle{{block.position_x[lane], block.position_y[lane], block.position_z[lane]},
                     {block.velocity_x[lane], block.velocity_y[lane], block.velocity_z[lane]},
                     block.lifetime[lane],

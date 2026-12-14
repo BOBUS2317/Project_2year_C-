@@ -100,8 +100,8 @@ TEST(ScalarUpdate, InvalidTimeStepsDoNotChangeStateEvenForEmptySystem) {
     const auto handle = system.spawn(initial());
     ASSERT_TRUE(handle);
     ParticleSystem empty{0};
-    for (float dt : {-1.0f, std::numeric_limits<float>::infinity(),
-                     -std::numeric_limits<float>::infinity(), std::numeric_limits<float>::quiet_NaN()}) {
+    for (float dt : {-1.0f, std::numeric_limits<float>::infinity(), -std::numeric_limits<float>::infinity(),
+                     std::numeric_limits<float>::quiet_NaN()}) {
         EXPECT_THROW(static_cast<void>(system.update_scalar(dt)), std::invalid_argument);
         EXPECT_THROW(static_cast<void>(empty.update_scalar(dt)), std::invalid_argument);
         EXPECT_EQ(system.get(*handle)->lifetime, 2.0f);
@@ -251,6 +251,8 @@ TEST(ScalarUpdate, RulesCanChangeWithoutRestartingParticleLifetime) {
     EXPECT_EQ(value->color.a, 0.5f);
 }
 
+// Проверяем контракт владения, включая допустимые операции после move.
+// NOLINTBEGIN(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 TEST(ScalarUpdate, MovedSystemPreservesHandleAndRules) {
     ParticleSystem original{1, kSmokePreset.update};
     const auto handle = original.spawn(initial());
@@ -262,5 +264,6 @@ TEST(ScalarUpdate, MovedSystemPreservesHandleAndRules) {
     EXPECT_TRUE(moved.get(*handle));
     EXPECT_EQ(moved.update_config().drag, kSmokePreset.update.drag);
 }
+// NOLINTEND(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 
 } // namespace

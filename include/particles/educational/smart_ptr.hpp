@@ -12,30 +12,28 @@
 namespace particles::educational {
 
 // Учебные single-object указатели. Без массивов и преобразований Base/Derived.
-template <typename T, typename Deleter = std::default_delete<T>>
-class UniquePtr {
+template <typename T, typename Deleter = std::default_delete<T>> class UniquePtr {
     static_assert(!std::is_array_v<T> && std::is_object_v<T>);
     static_assert(std::is_invocable_v<Deleter&, T*>);
     static_assert(std::is_nothrow_destructible_v<Deleter>);
-    static_assert(std::is_nothrow_move_constructible_v<Deleter>
-                  && std::is_nothrow_move_assignable_v<Deleter>
-                  && std::is_nothrow_swappable_v<Deleter>);
+    static_assert(std::is_nothrow_move_constructible_v<Deleter> &&
+                  std::is_nothrow_move_assignable_v<Deleter> && std::is_nothrow_swappable_v<Deleter>);
 
-public:
+  public:
     UniquePtr() noexcept(std::is_nothrow_default_constructible_v<Deleter>)
-        requires std::default_initializable<Deleter> = default;
+        requires std::default_initializable<Deleter>
+    = default;
     explicit UniquePtr(T* pointer) noexcept
-        requires std::is_nothrow_default_constructible_v<Deleter> : pointer_(pointer) {}
-    UniquePtr(T* pointer, Deleter&& deleter) noexcept
-        : deleter_(std::move(deleter)), pointer_(pointer) {}
+        requires std::is_nothrow_default_constructible_v<Deleter>
+        : pointer_(pointer) {}
+    UniquePtr(T* pointer, Deleter&& deleter) noexcept : deleter_(std::move(deleter)), pointer_(pointer) {}
     UniquePtr(T* pointer, const Deleter& deleter) noexcept
         requires std::is_nothrow_copy_constructible_v<Deleter>
         : deleter_(deleter), pointer_(pointer) {}
 
     UniquePtr(const UniquePtr&) = delete;
     UniquePtr& operator=(const UniquePtr&) = delete;
-    UniquePtr(UniquePtr&& other) noexcept
-        : deleter_(std::move(other.deleter_)), pointer_(other.release()) {}
+    UniquePtr(UniquePtr&& other) noexcept : deleter_(std::move(other.deleter_)), pointer_(other.release()) {}
     UniquePtr& operator=(UniquePtr&& other) noexcept {
         if (this != &other) {
             reset();
@@ -67,13 +65,12 @@ public:
     }
     friend void swap(UniquePtr& a, UniquePtr& b) noexcept { a.swap(b); }
 
-private:
+  private:
     [[no_unique_address]] Deleter deleter_{};
     T* pointer_ = nullptr;
 };
 
-template <typename T, typename... Args>
-[[nodiscard]] UniquePtr<T> make_unique(Args&&... args) {
+template <typename T, typename... Args> [[nodiscard]] UniquePtr<T> make_unique(Args&&... args) {
     static_assert(std::is_nothrow_destructible_v<T>);
     return UniquePtr<T>{new T(std::forward<Args>(args)...)};
 }
@@ -101,23 +98,19 @@ inline void release_strong(ControlBlock* block) noexcept {
     }
 }
 
-template <typename T, typename Deleter>
-struct PointerControl final : ControlBlock {
+template <typename T, typename Deleter> struct PointerControl final : ControlBlock {
     T* pointer;
     [[no_unique_address]] Deleter deleter;
 
     template <typename D>
-    PointerControl(T* value, D&& destroy) noexcept
-        : pointer(value), deleter(std::forward<D>(destroy)) {}
+    PointerControl(T* value, D&& destroy) noexcept : pointer(value), deleter(std::forward<D>(destroy)) {}
     void destroy_object() noexcept override { std::invoke(deleter, pointer); }
 };
 
-template <typename T>
-struct InplaceControl final : ControlBlock {
+template <typename T> struct InplaceControl final : ControlBlock {
     alignas(T) std::byte storage[sizeof(T)];
 
-    template <typename... Args>
-    explicit InplaceControl(Args&&... args) {
+    template <typename... Args> explicit InplaceControl(Args&&... args) {
         std::construct_at(reinterpret_cast<T*>(storage), std::forward<Args>(args)...);
     }
     T* get() noexcept { return std::launder(reinterpret_cast<T*>(storage)); }
@@ -130,32 +123,28 @@ struct AdoptStrong {};
 
 template <typename T> class SharedPtr;
 template <typename T> class WeakPtr;
-template <typename T, typename... Args>
-SharedPtr<T> make_shared(Args&&... args);
+template <typename T, typename... Args> SharedPtr<T> make_shared(Args&&... args);
 
-template <typename T>
-class SharedPtr {
+template <typename T> class SharedPtr {
     static_assert(!std::is_array_v<T> && std::is_object_v<T>);
     friend class WeakPtr<T>;
-    template <typename U, typename... Args>
-    friend SharedPtr<U> make_shared(Args&&... args);
+    template <typename U, typename... Args> friend SharedPtr<U> make_shared(Args&&... args);
 
     SharedPtr(T* pointer, detail::ControlBlock* block, detail::AdoptStrong) noexcept
         : pointer_(pointer), block_(block) {}
 
-public:
+  public:
     SharedPtr() noexcept = default;
     SharedPtr(std::nullptr_t) noexcept {}
     explicit SharedPtr(T* pointer) : SharedPtr(pointer, std::default_delete<T>{}) {}
 
     template <typename D>
-        requires std::is_invocable_v<std::decay_t<D>&, T*>
-              && std::is_nothrow_constructible_v<std::decay_t<D>, D&&>
-              && std::is_nothrow_destructible_v<std::decay_t<D>>
+        requires std::is_invocable_v<std::decay_t<D>&, T*> &&
+                 std::is_nothrow_constructible_v<std::decay_t<D>, D&&> &&
+                 std::is_nothrow_destructible_v<std::decay_t<D>>
     SharedPtr(T* pointer, D&& deleter) {
         try {
-            block_ = new detail::PointerControl<T, std::decay_t<D>>(
-                pointer, std::forward<D>(deleter));
+            block_ = new detail::PointerControl<T, std::decay_t<D>>(pointer, std::forward<D>(deleter));
             pointer_ = pointer;
         } catch (...) {
             // Если выделение control block не удалось, указатель уже принят
@@ -166,11 +155,12 @@ public:
     }
 
     SharedPtr(const SharedPtr& other) noexcept : pointer_(other.pointer_), block_(other.block_) {
-        if (block_ != nullptr) { block_->strong.fetch_add(1, std::memory_order_relaxed); }
+        if (block_ != nullptr) {
+            block_->strong.fetch_add(1, std::memory_order_relaxed);
+        }
     }
     SharedPtr(SharedPtr&& other) noexcept
-        : pointer_(std::exchange(other.pointer_, nullptr)),
-          block_(std::exchange(other.block_, nullptr)) {}
+        : pointer_(std::exchange(other.pointer_, nullptr)), block_(std::exchange(other.block_, nullptr)) {}
     SharedPtr& operator=(const SharedPtr& other) noexcept {
         SharedPtr copy{other};
         swap(copy);
@@ -204,24 +194,26 @@ public:
     }
     friend void swap(SharedPtr& a, SharedPtr& b) noexcept { a.swap(b); }
 
-private:
+  private:
     T* pointer_ = nullptr;
     detail::ControlBlock* block_ = nullptr;
 };
 
-template <typename T>
-class WeakPtr {
-public:
+template <typename T> class WeakPtr {
+  public:
     WeakPtr() noexcept = default;
     WeakPtr(const SharedPtr<T>& shared) noexcept : pointer_(shared.pointer_), block_(shared.block_) {
-        if (block_ != nullptr) { block_->weak.fetch_add(1, std::memory_order_relaxed); }
+        if (block_ != nullptr) {
+            block_->weak.fetch_add(1, std::memory_order_relaxed);
+        }
     }
     WeakPtr(const WeakPtr& other) noexcept : pointer_(other.pointer_), block_(other.block_) {
-        if (block_ != nullptr) { block_->weak.fetch_add(1, std::memory_order_relaxed); }
+        if (block_ != nullptr) {
+            block_->weak.fetch_add(1, std::memory_order_relaxed);
+        }
     }
     WeakPtr(WeakPtr&& other) noexcept
-        : pointer_(std::exchange(other.pointer_, nullptr)),
-          block_(std::exchange(other.block_, nullptr)) {}
+        : pointer_(std::exchange(other.pointer_, nullptr)), block_(std::exchange(other.block_, nullptr)) {}
     WeakPtr& operator=(const WeakPtr& other) noexcept {
         WeakPtr copy{other};
         swap(copy);
@@ -249,8 +241,8 @@ public:
         if (block_ != nullptr) {
             auto count = block_->strong.load(std::memory_order_relaxed);
             while (count != 0) {
-                if (block_->strong.compare_exchange_weak(count, count + 1,
-                        std::memory_order_acquire, std::memory_order_relaxed)) {
+                if (block_->strong.compare_exchange_weak(count, count + 1, std::memory_order_acquire,
+                                                         std::memory_order_relaxed)) {
                     return SharedPtr<T>{pointer_, block_, detail::AdoptStrong{}};
                 }
             }
@@ -265,13 +257,12 @@ public:
     }
     friend void swap(WeakPtr& a, WeakPtr& b) noexcept { a.swap(b); }
 
-private:
+  private:
     T* pointer_ = nullptr;
     detail::ControlBlock* block_ = nullptr;
 };
 
-template <typename T, typename... Args>
-[[nodiscard]] SharedPtr<T> make_shared(Args&&... args) {
+template <typename T, typename... Args> [[nodiscard]] SharedPtr<T> make_shared(Args&&... args) {
     static_assert(std::is_nothrow_destructible_v<T>);
     auto* block = new detail::InplaceControl<T>(std::forward<Args>(args)...);
     return SharedPtr<T>{block->get(), block, detail::AdoptStrong{}};

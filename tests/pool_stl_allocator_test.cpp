@@ -1,5 +1,5 @@
-#include <particles/pool_stl_allocator.hpp>
 #include <particles/particle_vector.hpp>
+#include <particles/pool_stl_allocator.hpp>
 
 #include <gtest/gtest.h>
 
@@ -95,6 +95,8 @@ TEST(PoolSTLAllocator, FailedRequestsPreserveStateAndReturnedBlockIsReusable) {
     EXPECT_EQ(resource.available_blocks(), 2u);
 }
 
+// Проверяем контракт владения, включая допустимые операции после move.
+// NOLINTBEGIN(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 TEST(PoolSTLAllocator, RebindEqualityAndAllocationSurviveResourceFacade) {
     Alloc survivor;
     {
@@ -117,8 +119,11 @@ TEST(PoolSTLAllocator, RebindEqualityAndAllocationSurviveResourceFacade) {
     Traits::destroy(survivor, values);
     Alloc{survivor}.deallocate(values, 32);
 }
+// NOLINTEND(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 
-struct alignas(256) WideValue { int number; };
+struct alignas(256) WideValue {
+    int number;
+};
 
 TEST(PoolSTLAllocator, StrongAlignmentAndUnsupportedReboundDoNotCorruptPool) {
     PoolResource resource{2, 512, 256};
@@ -148,7 +153,9 @@ TEST(PoolSTLAllocator, ResourceMayBeReusedWithDifferentNontrivialTypes) {
     strings.deallocate(p, 2);
     Alloc integers{resource};
     auto* q = integers.allocate(100);
-    for (int i = 0; i < 100; ++i) { Traits::construct(integers, q + i, i); }
+    for (int i = 0; i < 100; ++i) {
+        Traits::construct(integers, q + i, i);
+    }
     EXPECT_EQ(std::accumulate(q, q + 100, 0), 4950);
     std::destroy_n(q, 100);
     integers.deallocate(q, 100);
@@ -188,6 +195,8 @@ TEST(PoolSTLAllocator, StandardListRebindsItsNodesAndReturnsStorage) {
     EXPECT_EQ(resource.available_blocks(), 8u);
 }
 
+// Проверяем контракт владения, включая допустимые операции после move.
+// NOLINTBEGIN(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 TEST(PoolSTLAllocator, CopyKeepsTargetResourceWhileMoveAndSwapPropagate) {
     PoolResource first{5, 1024}, second{5, 1024};
     using Vector = ParticleVector<int, Alloc>;
@@ -214,6 +223,7 @@ TEST(PoolSTLAllocator, CopyKeepsTargetResourceWhileMoveAndSwapPropagate) {
     EXPECT_EQ(first.available_blocks(), 5u);
     EXPECT_EQ(second.available_blocks(), 5u);
 }
+// NOLINTEND(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 
 struct ThrowOnCopy {
     static inline int alive = 0;
@@ -221,7 +231,9 @@ struct ThrowOnCopy {
     int number;
     explicit ThrowOnCopy(int value) : number(value) { ++alive; }
     ThrowOnCopy(const ThrowOnCopy& other) : number(other.number) {
-        if (copies_left-- == 0) { throw std::runtime_error("copy failed"); }
+        if (copies_left-- == 0) {
+            throw std::runtime_error("copy failed");
+        }
         ++alive;
     }
     ~ThrowOnCopy() noexcept { --alive; }
@@ -233,7 +245,9 @@ TEST(PoolSTLAllocator, FailedRelocationDestroysPartialObjectsAndReturnsNewBlock)
         ParticleVector<ThrowOnCopy, PoolSTLAllocator<ThrowOnCopy>> values{
             PoolSTLAllocator<ThrowOnCopy>{resource}};
         values.reserve(4);
-        for (int i = 0; i < 4; ++i) { values.emplace_back(i); }
+        for (int i = 0; i < 4; ++i) {
+            values.emplace_back(i);
+        }
         auto* before = values.data();
         ThrowOnCopy::copies_left = 2;
         EXPECT_THROW(values.reserve(8), std::runtime_error);
@@ -242,7 +256,9 @@ TEST(PoolSTLAllocator, FailedRelocationDestroysPartialObjectsAndReturnsNewBlock)
         EXPECT_EQ(ThrowOnCopy::alive, 4);
         EXPECT_EQ(resource.outstanding_allocations(), 1u);
         EXPECT_EQ(resource.available_blocks(), 1u);
-        for (int i = 0; i < 4; ++i) { EXPECT_EQ(values[static_cast<std::size_t>(i)].number, i); }
+        for (int i = 0; i < 4; ++i) {
+            EXPECT_EQ(values[static_cast<std::size_t>(i)].number, i);
+        }
         ThrowOnCopy::copies_left = 100;
     }
     EXPECT_EQ(ThrowOnCopy::alive, 0);
@@ -253,7 +269,9 @@ TEST(PoolSTLAllocator, ExhaustedVectorGrowthKeepsExistingBufferAndValues) {
     PoolResource resource{1, 1024};
     ParticleVector<int, Alloc> values{Alloc{resource}};
     values.reserve(4);
-    for (int i = 0; i < 4; ++i) { values.push_back(i); }
+    for (int i = 0; i < 4; ++i) {
+        values.push_back(i);
+    }
     const auto* data = values.data();
     EXPECT_THROW(values.push_back(4), std::bad_alloc);
     EXPECT_EQ(values.data(), data);

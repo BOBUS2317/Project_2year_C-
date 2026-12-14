@@ -16,10 +16,12 @@ void batches(benchmark::State& state, Allocator& allocator, Reset reset) {
     const auto count = static_cast<std::size_t>(state.range(0));
     std::array<Particle*, kRequests> pointers{};
     const Particle value{{1, 2, 3}, {4, 5, 6}, 7, {0.1f, 0.2f, 0.3f, 1}};
-    for (auto _ : state) {
+    for ([[maybe_unused]] auto _ : state) {
         for (auto& pointer : pointers) {
             pointer = Traits::allocate(allocator, count);
-            for (std::size_t i = 0; i < count; ++i) { Traits::construct(allocator, pointer + i, value); }
+            for (std::size_t i = 0; i < count; ++i) {
+                Traits::construct(allocator, pointer + i, value);
+            }
             benchmark::DoNotOptimize(pointer);
         }
         benchmark::ClobberMemory();

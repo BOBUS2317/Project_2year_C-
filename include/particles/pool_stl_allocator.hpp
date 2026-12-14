@@ -20,8 +20,13 @@ struct PoolStorageDeleter {
 
 // Метаданные отдельно от payload: освобождение не записывает free-list поверх T.
 struct PoolResourceState {
-    struct Slot { std::size_t next; std::size_t bytes = 0; };
-    struct Config { std::size_t blocks, block_bytes, alignment, stride; };
+    struct Slot {
+        std::size_t next;
+        std::size_t bytes = 0;
+    };
+    struct Config {
+        std::size_t blocks, block_bytes, alignment, stride;
+    };
     static constexpr auto kEnd = std::numeric_limits<std::size_t>::max();
 
     static Config checked(std::size_t blocks, std::size_t bytes, std::size_t alignment) {
@@ -52,8 +57,8 @@ struct PoolResourceState {
           slots(value.blocks == 0 ? nullptr : std::make_unique<Slot[]>(value.blocks)),
           head(value.blocks == 0 ? kEnd : 0), available(value.blocks) {
         if (value.blocks != 0) {
-            storage.reset(static_cast<std::byte*>(::operator new(
-                value.blocks * value.stride, std::align_val_t{value.alignment})));
+            storage.reset(static_cast<std::byte*>(
+                ::operator new(value.blocks * value.stride, std::align_val_t{value.alignment})));
         }
         for (std::size_t i = 0; i < value.blocks; ++i) {
             slots[i].next = i + 1 == value.blocks ? kEnd : i + 1;
@@ -75,12 +80,14 @@ struct PoolResourceState {
     void deallocate(void* pointer, std::size_t bytes) noexcept {
         const auto address = reinterpret_cast<std::uintptr_t>(pointer);
         const auto base = reinterpret_cast<std::uintptr_t>(storage.get());
-        if (address < base || (address - base) % config.stride != 0
-            || (address - base) / config.stride >= config.blocks) {
+        if (address < base || (address - base) % config.stride != 0 ||
+            (address - base) / config.stride >= config.blocks) {
             std::terminate();
         }
         const auto index = (address - base) / config.stride;
-        if (slots[index].bytes == 0 || slots[index].bytes != bytes) { std::terminate(); }
+        if (slots[index].bytes == 0 || slots[index].bytes != bytes) {
+            std::terminate();
+        }
         slots[index].bytes = 0;
         slots[index].next = head;
         head = index;
@@ -90,19 +97,18 @@ struct PoolResourceState {
 };
 } // namespace detail
 
-template <typename T, std::size_t Alignment = 64>
-class PoolSTLAllocator;
+template <typename T, std::size_t Alignment = 64> class PoolSTLAllocator;
 
 // Пул одинаковых сырых блоков. Один allocate(n) занимает один блок целиком;
 // внутри блока n объектов T расположены непрерывно, без метаданных между ними.
 // Ресурс не растёт и не обращается к системному аллокатору после подготовки.
 class PoolResource {
-    template <typename T, std::size_t Alignment>
-    friend class PoolSTLAllocator;
-public:
+    template <typename T, std::size_t Alignment> friend class PoolSTLAllocator;
+
+  public:
     PoolResource(std::size_t blocks, std::size_t block_bytes, std::size_t alignment = 64)
         : state_(std::make_shared<detail::PoolResourceState>(
-            detail::PoolResourceState::checked(blocks, block_bytes, alignment))) {}
+              detail::PoolResourceState::checked(blocks, block_bytes, alignment))) {}
     PoolResource(const PoolResource&) = delete;
     PoolResource& operator=(const PoolResource&) = delete;
     PoolResource(PoolResource&&) noexcept = default;
@@ -116,24 +122,27 @@ public:
     [[nodiscard]] std::size_t outstanding_allocations() const noexcept {
         return block_count() - available_blocks();
     }
-    [[nodiscard]] std::size_t requested_bytes() const noexcept { return state_ ? state_->requested_bytes : 0; }
+    [[nodiscard]] std::size_t requested_bytes() const noexcept {
+        return state_ ? state_->requested_bytes : 0;
+    }
 
-private:
+  private:
     std::shared_ptr<detail::PoolResourceState> state_;
 };
 
-template <typename T, std::size_t Alignment>
-class PoolSTLAllocator {
-    template <typename U, std::size_t OtherAlignment>
-    friend class PoolSTLAllocator;
+template <typename T, std::size_t Alignment> class PoolSTLAllocator {
+    template <typename U, std::size_t OtherAlignment> friend class PoolSTLAllocator;
     static constexpr auto kAlignment = AlignedAllocator<T, Alignment>::kAlignment;
-public:
+
+  public:
     using value_type = T;
     using is_always_equal = std::false_type;
     using propagate_on_container_copy_assignment = std::false_type;
     using propagate_on_container_move_assignment = std::true_type;
     using propagate_on_container_swap = std::true_type;
-    template <typename U> struct rebind { using other = PoolSTLAllocator<U, Alignment>; };
+    template <typename U> struct rebind {
+        using other = PoolSTLAllocator<U, Alignment>;
+    };
 
     PoolSTLAllocator() noexcept = default;
     explicit PoolSTLAllocator(const PoolResource& pool) noexcept : state_(pool.state_) {}
@@ -144,8 +153,12 @@ public:
         if (count > static_cast<std::size_t>(std::numeric_limits<std::ptrdiff_t>::max()) / sizeof(T)) {
             throw std::bad_array_new_length{};
         }
-        if (count == 0) { return nullptr; }
-        if (!state_) { throw std::bad_alloc{}; }
+        if (count == 0) {
+            return nullptr;
+        }
+        if (!state_) {
+            throw std::bad_alloc{};
+        }
         void* address = state_->allocate(count * sizeof(T), kAlignment);
         // Начинаем lifetime подходящего массива; сами T конструирует контейнер.
         // Это также корректно при повторном использовании блока с другим T.
@@ -161,14 +174,14 @@ public:
         }
     }
     [[nodiscard]] std::size_t max_size() const noexcept {
-        return state_ && kAlignment <= state_->config.alignment
-            ? state_->config.block_bytes / sizeof(T) : 0;
+        return state_ && kAlignment <= state_->config.alignment ? state_->config.block_bytes / sizeof(T) : 0;
     }
     template <typename U, std::size_t OtherAlignment>
     [[nodiscard]] bool operator==(const PoolSTLAllocator<U, OtherAlignment>& other) const noexcept {
         return state_ == other.state_;
     }
-private:
+
+  private:
     std::shared_ptr<detail::PoolResourceState> state_;
 };
 } // namespace particles

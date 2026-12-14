@@ -73,8 +73,8 @@ TEST(ArenaAllocator, FailedLargeRequestDoesNotPreventSmallerRequest) {
 TEST(ArenaAllocator, RejectsCountOverflowWithoutChangingArena) {
     Arena arena{128};
     ArenaAllocator<double> allocator{arena};
-    EXPECT_THROW(static_cast<void>(allocator.allocate(
-        std::numeric_limits<std::size_t>::max())), std::bad_array_new_length);
+    EXPECT_THROW(static_cast<void>(allocator.allocate(std::numeric_limits<std::size_t>::max())),
+                 std::bad_array_new_length);
     EXPECT_EQ(arena.used_bytes(), 0u);
     EXPECT_EQ(arena.outstanding_allocations(), 0u);
 }
@@ -113,8 +113,7 @@ TEST(ArenaAllocator, SupportsStrongerAlignmentInsideArena) {
 TEST(ArenaAllocator, VectorClearDoesNotPermitResetButDestructionDoes) {
     Arena arena{4096};
     {
-        std::vector<std::string, ArenaAllocator<std::string>> values{
-            ArenaAllocator<std::string>{arena}};
+        std::vector<std::string, ArenaAllocator<std::string>> values{ArenaAllocator<std::string>{arena}};
         values.reserve(8);
         values.emplace_back("hello");
         values.emplace_back("arena");
@@ -127,6 +126,8 @@ TEST(ArenaAllocator, VectorClearDoesNotPermitResetButDestructionDoes) {
     EXPECT_TRUE(arena.try_reset());
 }
 
+// Проверяем контракт владения, включая допустимые операции после move.
+// NOLINTBEGIN(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 TEST(ArenaAllocator, MoveAssignmentPropagatesResourceAndReturnsOldStorage) {
     Arena first{2048};
     Arena second{2048};
@@ -143,6 +144,7 @@ TEST(ArenaAllocator, MoveAssignmentPropagatesResourceAndReturnsOldStorage) {
     }
     EXPECT_EQ(first.outstanding_allocations(), 0u);
 }
+// NOLINTEND(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 
 TEST(ArenaAllocator, CopyAssignmentKeepsTargetResourceAndSwapExchangesIt) {
     Arena first{1024};
@@ -175,6 +177,8 @@ TEST(ArenaAllocator, FailedVectorReserveKeepsExistingElements) {
     EXPECT_EQ(arena.outstanding_allocations(), 1u);
 }
 
+// Проверяем контракт владения, включая допустимые операции после move.
+// NOLINTBEGIN(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 TEST(ArenaAllocator, AllocatorKeepsMemoryAliveAfterFacadeDestruction) {
     ArenaAllocator<int> allocator;
     int* value = nullptr;
@@ -184,6 +188,8 @@ TEST(ArenaAllocator, AllocatorKeepsMemoryAliveAfterFacadeDestruction) {
         value = allocator.allocate(1);
         std::construct_at(value, 99);
         Arena moved{std::move(arena)};
+        // Проверяем документированный контракт пустого объекта после move.
+
         EXPECT_EQ(arena.capacity(), 0u);
         EXPECT_EQ(moved.outstanding_allocations(), 1u);
     }
@@ -191,5 +197,6 @@ TEST(ArenaAllocator, AllocatorKeepsMemoryAliveAfterFacadeDestruction) {
     std::destroy_at(value);
     allocator.deallocate(value, 1);
 }
+// NOLINTEND(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 
 } // namespace

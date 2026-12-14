@@ -58,8 +58,7 @@ struct WrongLifetimeParticle {
 static_assert(!PODParticle<WrongLifetimeParticle>);
 
 // Проверяем не только выражение Concept, но и применение к шаблону.
-template <PODParticle T>
-constexpr T make_particle(const particles::EmitterConfig& config) {
+template <PODParticle T> constexpr T make_particle(const particles::EmitterConfig& config) {
     return T{config.position, config.velocity, config.lifetime, config.color};
 }
 

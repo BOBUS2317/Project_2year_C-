@@ -105,3 +105,48 @@ jobs:
 
       - name: Test
         run: ctest --preset ${{ matrix.preset }}
+
+  quality:
+    name: quality / clang-19 / coverage + tidy + format
+    runs-on: ubuntu-24.04
+    env:
+      CC: clang-19
+      CXX: clang++-19
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y ninja-build g++-13 clang-19 clang-tidy-19 llvm-19
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependency and formatting tools
+        run: python -m pip install 'conan>=2,<3' 'clang-format==19.1.7'
+      - name: Check formatting
+        run: python tools/check_cpp.py format
+      - name: Resolve dependencies
+        run: |
+          conan profile detect
+          conan install . --output-folder=build/conan-quality -s build_type=Debug -s compiler.cppstd=23 -c tools.build:jobs=2 --build=missing
+      - name: Configure coverage
+        run: cmake -S . -B build/quality -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_TOOLCHAIN_FILE="$PWD/build/conan-quality/conan_toolchain.cmake" -DPARTICLES_COVERAGE=ON -DPARTICLES_WARNINGS_AS_ERRORS=ON
+      - name: Build
+        run: cmake --build build/quality --parallel 2
+      - name: Static analysis
+        run: python tools/check_cpp.py tidy --build build/quality --tool clang-tidy-19
+      - name: Test and enforce production line coverage
+        run: python tools/coverage.py build/quality --llvm-cov llvm-cov-19 --llvm-profdata llvm-profdata-19 --minimum 70
+      - name: Check scalar-only fallback
+        run: |
+          cmake -S . -B build/quality-scalar -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_TOOLCHAIN_FILE="$PWD/build/conan-quality/conan_toolchain.cmake" -DPARTICLES_ENABLE_AVX2=OFF -DPARTICLES_BUILD_BENCH=OFF -DPARTICLES_WARNINGS_AS_ERRORS=ON
+          cmake --build build/quality-scalar --parallel 2
+          ctest --test-dir build/quality-scalar --output-on-failure --no-tests=error
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-coverage
+          path: |
+            build/quality/coverage-report/summary.json
+            build/quality/coverage-report/report.txt
+            build/quality/coverage-report/html
+          if-no-files-found: warn

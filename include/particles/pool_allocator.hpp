@@ -15,11 +15,10 @@ namespace particles {
 // В этом пуле объекты существуют всё время жизни арены. acquire/release меняют
 // занятость слотов; пользовательские конструкторы/деструкторы здесь не нужны.
 template <typename T>
-concept PoolValue = std::is_trivial_v<T> && std::is_standard_layout_v<T>
-    && std::default_initializable<T> && std::is_nothrow_assignable_v<T&, T>;
+concept PoolValue = std::is_trivial_v<T> && std::is_standard_layout_v<T> && std::default_initializable<T> &&
+                    std::is_nothrow_assignable_v<T&, T>;
 
-template <PoolValue T, std::size_t Alignment = 64>
-class PoolAllocator {
+template <PoolValue T, std::size_t Alignment = 64> class PoolAllocator {
     static constexpr std::size_t kAlignment = AlignedAllocator<T, Alignment>::kAlignment;
     static constexpr std::size_t kEnd = std::numeric_limits<std::size_t>::max();
 
@@ -37,8 +36,8 @@ class PoolAllocator {
         std::size_t head;
 
         explicit State(std::size_t count)
-            : slots(make_aligned_array<Slot, Alignment>(count)), capacity(count),
-              free_count(count), head(count == 0 ? kEnd : 0) {
+            : slots(make_aligned_array<Slot, Alignment>(count)), capacity(count), free_count(count),
+              head(count == 0 ? kEnd : 0) {
             for (std::size_t i = 0; i < count; ++i) {
                 slots[i].next = i + 1 == count ? kEnd : i + 1;
             }
@@ -46,8 +45,7 @@ class PoolAllocator {
 
         void release(std::size_t index, T* pointer) noexcept {
             // Защита от подмены адреса через низкоуровневый unique_ptr::reset.
-            if (index >= capacity || pointer != &slots[index].value
-                || !slots[index].occupied) {
+            if (index >= capacity || pointer != &slots[index].value || !slots[index].occupied) {
                 std::terminate();
             }
             slots[index].occupied = false;
@@ -57,7 +55,7 @@ class PoolAllocator {
         }
     };
 
-public:
+  public:
     // Невладеющий индексный вид. Слоты имеют собственный stride с метаданными,
     // поэтому их значения T нельзя ошибочно представлять как std::span<T>.
     class View {
@@ -65,7 +63,7 @@ public:
         State* state_ = nullptr;
         explicit View(State* state) noexcept : state_(state) {}
 
-    public:
+      public:
         View() noexcept = default;
         [[nodiscard]] std::size_t size() const noexcept { return state_ ? state_->capacity : 0; }
         T& operator[](std::size_t index) const noexcept { return state_->slots[index].value; }
@@ -84,7 +82,7 @@ public:
         Deleter(std::shared_ptr<State> state, std::size_t index) noexcept
             : state_(std::move(state)), index_(index) {}
 
-    public:
+      public:
         Deleter() noexcept = default;
 
         void operator()(T* pointer) const noexcept {
@@ -116,17 +114,11 @@ public:
     PoolAllocator& operator=(PoolAllocator&&) noexcept = default;
     ~PoolAllocator() = default;
 
-    [[nodiscard]] std::size_t capacity() const noexcept {
-        return state_ ? state_->capacity : 0;
-    }
+    [[nodiscard]] std::size_t capacity() const noexcept { return state_ ? state_->capacity : 0; }
 
-    [[nodiscard]] std::size_t available() const noexcept {
-        return state_ ? state_->free_count : 0;
-    }
+    [[nodiscard]] std::size_t available() const noexcept { return state_ ? state_->free_count : 0; }
 
-    [[nodiscard]] std::size_t size() const noexcept {
-        return capacity() - available();
-    }
+    [[nodiscard]] std::size_t size() const noexcept { return capacity() - available(); }
 
     // O(1), без аллокаций. При заполнении возвращает пустой unique_ptr.
     [[nodiscard]] pointer try_acquire() noexcept {
@@ -142,7 +134,7 @@ public:
         return pointer{&slot.value, Deleter{state_, index}};
     }
 
-private:
+  private:
     std::shared_ptr<State> state_;
 };
 

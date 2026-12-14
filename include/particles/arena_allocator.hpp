@@ -18,8 +18,7 @@ struct ArenaState {
     std::size_t used = 0;
     std::size_t outstanding = 0;
 
-    explicit ArenaState(std::size_t size)
-        : bytes(make_aligned_array<std::byte>(size)), capacity(size) {}
+    explicit ArenaState(std::size_t size) : bytes(make_aligned_array<std::byte>(size)), capacity(size) {}
 
     void* allocate(std::size_t size, std::size_t alignment) {
         if (size == 0) {
@@ -42,18 +41,15 @@ struct ArenaState {
 
 } // namespace detail
 
-template <typename T, std::size_t Alignment = 64>
-class ArenaAllocator;
+template <typename T, std::size_t Alignment = 64> class ArenaAllocator;
 
 // Владелец фиксированной арены в байтах. Состояние разделяется с аллокаторами,
 // поэтому их память сохраняется после перемещения/уничтожения этого фасада.
 class Arena {
-    template <typename T, std::size_t Alignment>
-    friend class ArenaAllocator;
+    template <typename T, std::size_t Alignment> friend class ArenaAllocator;
 
-public:
-    explicit Arena(std::size_t capacity)
-        : state_(std::make_shared<detail::ArenaState>(capacity)) {}
+  public:
+    explicit Arena(std::size_t capacity) : state_(std::make_shared<detail::ArenaState>(capacity)) {}
 
     Arena(const Arena&) = delete;
     Arena& operator=(const Arena&) = delete;
@@ -61,18 +57,12 @@ public:
     Arena& operator=(Arena&&) noexcept = default;
     ~Arena() = default;
 
-    [[nodiscard]] std::size_t capacity() const noexcept {
-        return state_ ? state_->capacity : 0;
-    }
+    [[nodiscard]] std::size_t capacity() const noexcept { return state_ ? state_->capacity : 0; }
 
     // Включает padding и ранее возвращённые участки.
-    [[nodiscard]] std::size_t used_bytes() const noexcept {
-        return state_ ? state_->used : 0;
-    }
+    [[nodiscard]] std::size_t used_bytes() const noexcept { return state_ ? state_->used : 0; }
 
-    [[nodiscard]] std::size_t remaining_bytes() const noexcept {
-        return capacity() - used_bytes();
-    }
+    [[nodiscard]] std::size_t remaining_bytes() const noexcept { return capacity() - used_bytes(); }
 
     [[nodiscard]] std::size_t outstanding_allocations() const noexcept {
         return state_ ? state_->outstanding : 0;
@@ -90,26 +80,23 @@ public:
         return true;
     }
 
-private:
+  private:
     std::shared_ptr<detail::ArenaState> state_;
 };
 
-template <typename T, std::size_t Alignment>
-class ArenaAllocator {
-    template <typename U, std::size_t OtherAlignment>
-    friend class ArenaAllocator;
+template <typename T, std::size_t Alignment> class ArenaAllocator {
+    template <typename U, std::size_t OtherAlignment> friend class ArenaAllocator;
 
     // Проверки T/Alignment и выбор более строгого выравнивания переиспользуются.
     static constexpr std::size_t kAlignment = AlignedAllocator<T, Alignment>::kAlignment;
 
-public:
+  public:
     using value_type = T;
     using is_always_equal = std::false_type;
     using propagate_on_container_move_assignment = std::true_type;
     using propagate_on_container_swap = std::true_type;
 
-    template <typename U>
-    struct rebind {
+    template <typename U> struct rebind {
         using other = ArenaAllocator<U, Alignment>;
     };
 
@@ -118,8 +105,7 @@ public:
     explicit ArenaAllocator(const Arena& arena) noexcept : state_(arena.state_) {}
 
     template <typename U>
-    ArenaAllocator(const ArenaAllocator<U, Alignment>& other) noexcept
-        : state_(other.state_) {}
+    ArenaAllocator(const ArenaAllocator<U, Alignment>& other) noexcept : state_(other.state_) {}
 
     [[nodiscard]] T* allocate(std::size_t count) {
         if (count > max_size()) {
@@ -151,7 +137,7 @@ public:
         return state_ == other.state_;
     }
 
-private:
+  private:
     std::shared_ptr<detail::ArenaState> state_;
 };
 

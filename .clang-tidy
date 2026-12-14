@@ -1,0 +1,16 @@
+# Анализ владения/путей исполнения плюс конкретные проверки ошибок.
+# Проверки соглашений об именовании не подменяют поиск дефектов.
+Checks: >-
+  -*,
+  clang-analyzer-*,
+  bugprone-use-after-move,
+  bugprone-dangling-handle,
+  bugprone-infinite-loop,
+  bugprone-sizeof-expression,
+  bugprone-suspicious-memset-usage,
+  performance-for-range-copy,
+  modernize-use-override,
+  readability-misleading-indentation
+WarningsAsErrors: '*'
+HeaderFilterRegex: '[/\\](include[/\\]particles|src|tests|bench)[/\\]'
+FormatStyle: file

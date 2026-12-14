@@ -24,23 +24,30 @@ inline bool representable_float(double value) noexcept {
 // результат коммитит система через retain, поддерживая целостность списков.
 template <SimdBlock B>
 ScalarBlockResult update_scalar_block(B& block, const UpdateConfig& config, float dt,
-                                    LaneMask selected = 255) noexcept {
+                                      LaneMask selected = 255) noexcept {
     ScalarBlockResult result{static_cast<LaneMask>(block.alive_mask & block.valid_mask & selected)};
-    if (dt == 0.0f) { return result; }
+    if (dt == 0.0f) {
+        return result;
+    }
     for (std::size_t lane = 0; lane < kParticleLanes; ++lane) {
         const auto bit = static_cast<LaneMask>(1u << lane);
-        if ((result.survivors & bit) == 0) { continue; }
+        if ((result.survivors & bit) == 0) {
+            continue;
+        }
         const double life = block.lifetime[lane];
         const double step = std::min(static_cast<double>(dt), life);
         const double damping = 1.0 + static_cast<double>(config.drag) * step;
-        const double vx = (block.velocity_x[lane] + static_cast<double>(config.acceleration.x) * step) / damping;
-        const double vy = (block.velocity_y[lane] + static_cast<double>(config.acceleration.y) * step) / damping;
-        const double vz = (block.velocity_z[lane] + static_cast<double>(config.acceleration.z) * step) / damping;
+        const double vx =
+            (block.velocity_x[lane] + static_cast<double>(config.acceleration.x) * step) / damping;
+        const double vy =
+            (block.velocity_y[lane] + static_cast<double>(config.acceleration.y) * step) / damping;
+        const double vz =
+            (block.velocity_z[lane] + static_cast<double>(config.acceleration.z) * step) / damping;
         const double x = block.position_x[lane] + vx * step;
         const double y = block.position_y[lane] + vy * step;
         const double z = block.position_z[lane] + vz * step;
-        if (!representable_float(vx) || !representable_float(vy) || !representable_float(vz)
-            || !representable_float(x) || !representable_float(y) || !representable_float(z)) {
+        if (!representable_float(vx) || !representable_float(vy) || !representable_float(vz) ||
+            !representable_float(x) || !representable_float(y) || !representable_float(z)) {
             // Не публикуем inf/NaN или частично обновлённые координаты.
             block.lifetime[lane] = 0.0f;
             block.color_a[lane] = 0.0f;
@@ -58,7 +65,8 @@ ScalarBlockResult update_scalar_block(B& block, const UpdateConfig& config, floa
         block.lifetime[lane] = static_cast<float>(remaining);
         const double age = std::clamp(1.0 - remaining / block.initial_lifetime[lane], 0.0, 1.0);
         const auto interpolate = [age](float initial, float final) noexcept {
-            return static_cast<float>(std::clamp(initial + (static_cast<double>(final) - initial) * age, 0.0, 1.0));
+            return static_cast<float>(
+                std::clamp(initial + (static_cast<double>(final) - initial) * age, 0.0, 1.0));
         };
         block.color_r[lane] = interpolate(block.initial_color_r[lane], config.end_color.r);
         block.color_g[lane] = interpolate(block.initial_color_g[lane], config.end_color.g);

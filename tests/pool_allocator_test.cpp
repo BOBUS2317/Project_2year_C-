@@ -18,6 +18,8 @@ static_assert(!std::is_copy_constructible_v<Pool::pointer>);
 static_assert(particles::PoolValue<particles::Particle>);
 static_assert(!particles::PoolValue<std::shared_ptr<int>>);
 
+// Проверяем контракт владения, включая допустимые операции после move.
+// NOLINTBEGIN(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 TEST(PoolAllocator, EmptyAndMovedFromPoolsAreUsable) {
     Pool empty{0};
     EXPECT_EQ(empty.capacity(), 0u);
@@ -28,6 +30,7 @@ TEST(PoolAllocator, EmptyAndMovedFromPoolsAreUsable) {
     EXPECT_FALSE(empty.try_acquire());
     EXPECT_FALSE(target.try_acquire());
 }
+// NOLINTEND(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 
 TEST(PoolAllocator, ExhaustionDoesNotChangeOutstandingObjects) {
     Pool pool{2};
@@ -64,6 +67,8 @@ TEST(PoolAllocator, EverySlotIsAlignedAndReturnedSlotIsZeroed) {
     EXPECT_EQ(reused->color.a, 0.0f);
 }
 
+// Проверяем контракт владения, включая допустимые операции после move.
+// NOLINTBEGIN(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 TEST(PoolAllocator, OwnerMoveReturnsExactlyOneSlot) {
     Pool pool{2};
     auto first = pool.try_acquire();
@@ -77,7 +82,10 @@ TEST(PoolAllocator, OwnerMoveReturnsExactlyOneSlot) {
     EXPECT_EQ(pool.size(), 0u);
     EXPECT_EQ(pool.available(), 2u);
 }
+// NOLINTEND(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 
+// Проверяем контракт владения, включая допустимые операции после move.
+// NOLINTBEGIN(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 TEST(PoolAllocator, PoolMoveKeepsOutstandingOwnersValid) {
     Pool source{2};
     auto value = source.try_acquire();
@@ -90,7 +98,10 @@ TEST(PoolAllocator, PoolMoveKeepsOutstandingOwnersValid) {
     value.reset();
     EXPECT_EQ(target.available(), 2u);
 }
+// NOLINTEND(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 
+// Проверяем контракт владения, включая допустимые операции после move.
+// NOLINTBEGIN(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 TEST(PoolAllocator, ArenaSurvivesPoolDestructionAndMoveAssignment) {
     Pool::pointer old_value;
     {
@@ -106,6 +117,7 @@ TEST(PoolAllocator, ArenaSurvivesPoolDestructionAndMoveAssignment) {
     EXPECT_EQ(old_value->lifetime, 17.0f);
     old_value.reset();
 }
+// NOLINTEND(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 
 TEST(PoolAllocator, RepeatedReuseDoesNotLoseFreeSlots) {
     Pool pool{3};

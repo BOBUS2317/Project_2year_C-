@@ -3,8 +3,8 @@
 
 #include <gtest/gtest.h>
 
-#include <array>
 #include <algorithm>
+#include <array>
 #include <iterator>
 #include <list>
 #include <ranges>
@@ -30,10 +30,11 @@ static_assert(!std::is_copy_constructible_v<List>);
 static_assert(std::is_nothrow_move_constructible_v<List>);
 static_assert(!std::convertible_to<List::const_iterator, List::iterator>);
 
-template <typename L>
-std::vector<int> values(const L& list) {
+template <typename L> std::vector<int> values(const L& list) {
     std::vector<int> result;
-    for (const auto& block : list) { result.push_back(block.value); }
+    for (const auto& block : list) {
+        result.push_back(block.value);
+    }
     return result;
 }
 
@@ -101,7 +102,9 @@ TEST(IntrusiveList, RejectsDuplicateForeignAndOutOfRangeOperations) {
 TEST(IntrusiveList, ErasesMiddleHeadTailAndReusesHooks) {
     std::array<Block, 4> blocks{};
     List list{blocks};
-    for (List::index_type i = 0; i < 4; ++i) { ASSERT_TRUE(list.try_push_back(i)); }
+    for (List::index_type i = 0; i < 4; ++i) {
+        ASSERT_TRUE(list.try_push_back(i));
+    }
     EXPECT_TRUE(list.erase(1));
     EXPECT_TRUE(list.erase(0));
     EXPECT_EQ(list.front_index(), 2u);
@@ -123,11 +126,16 @@ TEST(IntrusiveList, EraseDuringIterationReturnsNextElement) {
         ASSERT_TRUE(list.try_push_back(i));
     }
     for (auto it = list.begin(); it != list.end();) {
-        if (it->value % 2 == 0) { it = list.erase(it); }
-        else { ++it; }
+        if (it->value % 2 == 0) {
+            it = list.erase(it);
+        } else {
+            ++it;
+        }
     }
     EXPECT_EQ(values(list), (std::vector<int>{1, 3, 5, 7}));
-    while (!list.empty()) { static_cast<void>(list.erase(list.begin())); }
+    while (!list.empty()) {
+        static_cast<void>(list.erase(list.begin()));
+    }
     EXPECT_EQ(list.begin(), list.end());
 }
 
@@ -160,6 +168,8 @@ TEST(IntrusiveList, DestructionUnlinksButDoesNotDestroyElements) {
     EXPECT_TRUE(other.try_push_back(0));
 }
 
+// Проверяем контракт владения, включая допустимые операции после move.
+// NOLINTBEGIN(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 TEST(IntrusiveList, MoveRelabelsHooksAndLeavesSourceUnbound) {
     std::array<Block, 2> blocks{};
     List source{blocks};
@@ -171,7 +181,10 @@ TEST(IntrusiveList, MoveRelabelsHooksAndLeavesSourceUnbound) {
     EXPECT_TRUE(destination.erase(1));
     EXPECT_TRUE(destination.try_push_back(0));
 }
+// NOLINTEND(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 
+// Проверяем контракт владения, включая допустимые операции после move.
+// NOLINTBEGIN(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 TEST(IntrusiveList, MoveAssignmentUnlinksPreviousStorage) {
     std::array<Block, 2> first{};
     std::array<Block, 2> second{};
@@ -188,6 +201,7 @@ TEST(IntrusiveList, MoveAssignmentUnlinksPreviousStorage) {
     destination = std::move(alias);
     EXPECT_TRUE(destination.contains(0));
 }
+// NOLINTEND(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 
 TEST(IntrusiveList, WorksWithReservedParticleVector) {
     particles::ParticleVector<Block> blocks;
@@ -203,7 +217,9 @@ TEST(IntrusiveList, WorksWithReservedParticleVector) {
 
 TEST(IntrusiveList, MixedOperationsMatchStandardListModel) {
     std::array<Block, 16> blocks{};
-    for (std::size_t i = 0; i < blocks.size(); ++i) { blocks[i].value = static_cast<int>(i); }
+    for (std::size_t i = 0; i < blocks.size(); ++i) {
+        blocks[i].value = static_cast<int>(i);
+    }
     List actual{blocks};
     std::list<int> expected;
     std::uint32_t random = 42;
@@ -215,22 +231,28 @@ TEST(IntrusiveList, MixedOperationsMatchStandardListModel) {
         switch ((random >> 24u) % 3u) {
         case 0:
             EXPECT_EQ(actual.try_push_front(index), !present);
-            if (!present) { expected.push_front(static_cast<int>(index)); }
+            if (!present) {
+                expected.push_front(static_cast<int>(index));
+            }
             break;
         case 1:
             EXPECT_EQ(actual.try_push_back(index), !present);
-            if (!present) { expected.push_back(static_cast<int>(index)); }
+            if (!present) {
+                expected.push_back(static_cast<int>(index));
+            }
             break;
         default:
             EXPECT_EQ(actual.erase(index), present);
-            if (present) { expected.erase(position); }
+            if (present) {
+                expected.erase(position);
+            }
         }
         ASSERT_EQ(actual.size(), expected.size());
         ASSERT_TRUE(actual.validate());
         EXPECT_EQ(values(actual), (std::vector<int>{expected.begin(), expected.end()}));
         for (List::index_type i = 0; i < 16; ++i) {
             EXPECT_EQ(actual.contains(i),
-                std::find(expected.begin(), expected.end(), static_cast<int>(i)) != expected.end());
+                      std::find(expected.begin(), expected.end(), static_cast<int>(i)) != expected.end());
         }
     }
 }

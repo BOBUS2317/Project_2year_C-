@@ -13,7 +13,9 @@ using suik::Pixel;
 Particle point(Color color = {1, 0, 0, 1}, Vec3 position = {0, 0, 0}) {
     return {position, {0, 0, 0}, 2, color};
 }
-RenderConfig view() { return {-1.5, 1.5, -1.5, 1.5, 0.5, 1, BlendMode::alpha, {0, 0, 0, 255}}; }
+RenderConfig view() {
+    return {-1.5, 1.5, -1.5, 1.5, 0.5, 1, BlendMode::alpha, {0, 0, 0, 255}};
+}
 
 TEST(ParticleRenderer, ProjectsCenterAndPreservesPoolState) {
     ParticlePool pool{1};
@@ -67,7 +69,9 @@ TEST(ParticleRenderer, TransparentAndOffscreenParticlesAreCulled) {
     EXPECT_EQ(stats.submitted, 4u);
     EXPECT_EQ(stats.culled, 4u);
     EXPECT_EQ(stats.pixel_blends, 0u);
-    for (auto pixel : image.pixels()) { EXPECT_EQ(pixel, (Pixel{0, 0, 0, 255})); }
+    for (auto pixel : image.pixels()) {
+        EXPECT_EQ(pixel, (Pixel{0, 0, 0, 255}));
+    }
 }
 TEST(ParticleRenderer, ClipsLargeDisksAndTinyProjectionWithoutIndexOverflow) {
     ParticlePool pool{1};
@@ -91,16 +95,34 @@ TEST(ParticleRenderer, InvalidConfigurationIsRejectedBeforeClearingImage) {
         EXPECT_THROW(static_cast<void>(render_particles(pool, image, config)), std::invalid_argument);
         EXPECT_EQ(image.at(0, 0), (Pixel{1, 2, 3, 4}));
     };
-    auto config = view(); config.left = config.right; reject(config);
-    config = view(); config.top = std::numeric_limits<double>::infinity(); reject(config);
-    config = view(); config.radius_pixels = 0; reject(config);
-    config = view(); config.radius_pixels = 257; reject(config);
-    config = view(); config.opacity = -1; reject(config);
-    config = view(); config.opacity = 2; reject(config);
-    config = view(); config.opacity = std::numeric_limits<double>::quiet_NaN(); reject(config);
-    config = view(); config.blend = static_cast<BlendMode>(999); reject(config);
-    config = view(); config.left = -std::numeric_limits<double>::max();
-    config.right = std::numeric_limits<double>::max(); reject(config);
+    auto config = view();
+    config.left = config.right;
+    reject(config);
+    config = view();
+    config.top = std::numeric_limits<double>::infinity();
+    reject(config);
+    config = view();
+    config.radius_pixels = 0;
+    reject(config);
+    config = view();
+    config.radius_pixels = 257;
+    reject(config);
+    config = view();
+    config.opacity = -1;
+    reject(config);
+    config = view();
+    config.opacity = 2;
+    reject(config);
+    config = view();
+    config.opacity = std::numeric_limits<double>::quiet_NaN();
+    reject(config);
+    config = view();
+    config.blend = static_cast<BlendMode>(999);
+    reject(config);
+    config = view();
+    config.left = -std::numeric_limits<double>::max();
+    config.right = std::numeric_limits<double>::max();
+    reject(config);
     Image empty;
     EXPECT_THROW(static_cast<void>(render_particles(pool, empty)), std::invalid_argument);
 }
@@ -118,7 +140,9 @@ TEST(ParticleRenderer, EmptyPoolClearsImageAndRepeatedRenderingIsDeterministic) 
 }
 TEST(ParticleRenderer, DrawsTenThousandParticlesAndTailWithoutMutatingMasks) {
     ParticlePool pool{10003};
-    for (int i = 0; i < 10003; ++i) { ASSERT_TRUE(pool.spawn(point())); }
+    for (int i = 0; i < 10003; ++i) {
+        ASSERT_TRUE(pool.spawn(point()));
+    }
     Image image{3, 3};
     const auto stats = render_particles(pool, image, view());
     EXPECT_EQ(stats.submitted, 10003u);

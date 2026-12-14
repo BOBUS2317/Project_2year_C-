@@ -18,7 +18,7 @@ struct Error {
     ErrorCode code;
     const char* message; // Статическая строка; ошибка не выделяет память.
 };
-template<class T> using Result = std::expected<T, Error>;
+template <class T> using Result = std::expected<T, Error>;
 
 struct EngineConfig {
     std::size_t capacity = 10000;
@@ -28,7 +28,7 @@ struct EngineConfig {
 
 // Однопоточный фасад общего ядра; Impl и пул определены только в .cpp.
 class Engine {
-public:
+  public:
     [[nodiscard]] static Result<Engine> create(EngineConfig config = {}) noexcept;
     ~Engine();
     Engine(Engine&&) noexcept;
@@ -36,8 +36,8 @@ public:
     Engine(const Engine&) = delete;
     Engine& operator=(const Engine&) = delete;
     [[nodiscard]] Result<std::optional<ParticleHandle>> spawn(const Particle&) noexcept;
-    [[nodiscard]] Result<std::optional<ParticleHandle>> spawn_from_table(
-        std::size_t& cursor, std::span<const Particle> table) noexcept;
+    [[nodiscard]] Result<std::optional<ParticleHandle>>
+    spawn_from_table(std::size_t& cursor, std::span<const Particle> table) noexcept;
     [[nodiscard]] std::optional<Particle> get(ParticleHandle) const noexcept;
     [[nodiscard]] bool kill(ParticleHandle) noexcept;
     void clear() noexcept;
@@ -47,7 +47,8 @@ public:
     [[nodiscard]] Result<void> configure(UpdateConfig, UpdateBackend) noexcept;
     [[nodiscard]] Result<StepStats> update(float dt) noexcept;
     [[nodiscard]] Result<RenderStats> render(suik::Image&, const RenderConfig& = {}) const noexcept;
-private:
+
+  private:
     struct Impl;
     explicit Engine(std::unique_ptr<Impl>) noexcept;
     std::unique_ptr<Impl> impl_;

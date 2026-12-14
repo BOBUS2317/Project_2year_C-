@@ -29,28 +29,35 @@ void process(benchmark::State& state, Operation operation) {
         original.pixels()[i] = {static_cast<std::uint8_t>(20 + random % 201),
                                 static_cast<std::uint8_t>(20 + (random >> 8) % 201),
                                 static_cast<std::uint8_t>(20 + (random >> 16) % 201), 255};
-        layer.pixels()[i] = {static_cast<std::uint8_t>(random >> 16),
-                             static_cast<std::uint8_t>(random >> 8),
-                             static_cast<std::uint8_t>(random),
-                             static_cast<std::uint8_t>(random >> 24)};
+        layer.pixels()[i] = {static_cast<std::uint8_t>(random >> 16), static_cast<std::uint8_t>(random >> 8),
+                             static_cast<std::uint8_t>(random), static_cast<std::uint8_t>(random >> 24)};
     }
     Image destination(original);
     const auto apply = [&](Image& target, bool serial) {
         if (operation == Operation::Brightness) {
-            if (serial) { adjust_brightness(target, 20); }
-            else { processor.adjust_brightness(target, 20); }
+            if (serial) {
+                adjust_brightness(target, 20);
+            } else {
+                processor.adjust_brightness(target, 20);
+            }
         } else if (operation == Operation::Tint) {
-            if (serial) { tint(target, {1.1, 0.8, 0.6}); }
-            else { processor.tint(target, {1.1, 0.8, 0.6}); }
+            if (serial) {
+                tint(target, {1.1, 0.8, 0.6});
+            } else {
+                processor.tint(target, {1.1, 0.8, 0.6});
+            }
         } else {
-            if (serial) { overlay(target, layer, 0, 0, 0.625); }
-            else { processor.overlay(target, layer, 0, 0, 0.625); }
+            if (serial) {
+                overlay(target, layer, 0, 0, 0.625);
+            } else {
+                processor.overlay(target, layer, 0, 0, 0.625);
+            }
         }
     };
     Image expected(original);
     apply(expected, true);
     apply(destination, false); // Прогрев workers до измерения.
-    for (auto _ : state) {
+    for ([[maybe_unused]] auto _ : state) {
         state.PauseTiming();
         std::copy(original.pixels().begin(), original.pixels().end(), destination.pixels().begin());
         state.ResumeTiming();
@@ -63,9 +70,15 @@ void process(benchmark::State& state, Operation operation) {
     state.SetItemsProcessed(state.iterations() * static_cast<std::int64_t>(side) * side);
 }
 
-void BM_ImageBrightness(benchmark::State& state) { process(state, Operation::Brightness); }
-void BM_ImageTint(benchmark::State& state) { process(state, Operation::Tint); }
-void BM_ImageOverlay(benchmark::State& state) { process(state, Operation::Overlay); }
+void BM_ImageBrightness(benchmark::State& state) {
+    process(state, Operation::Brightness);
+}
+void BM_ImageTint(benchmark::State& state) {
+    process(state, Operation::Tint);
+}
+void BM_ImageOverlay(benchmark::State& state) {
+    process(state, Operation::Overlay);
+}
 BENCHMARK(BM_ImageBrightness)->Apply(arguments);
 BENCHMARK(BM_ImageTint)->Apply(arguments);
 BENCHMARK(BM_ImageOverlay)->Apply(arguments);
