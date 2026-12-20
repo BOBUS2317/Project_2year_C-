@@ -1,0 +1,14 @@
+# В контекст сборки попадают только исходники и настройки CMake.
+# Личные материалы, .git, firmware, build и out остаются на компьютере.
+**
+!Dockerfile
+!CMakeLists.txt
+!LICENSE
+!cmake/
+!cmake/**
+!include/
+!include/**
+!src/
+!src/**
+!apps/
+!apps/**

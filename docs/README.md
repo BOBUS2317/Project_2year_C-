@@ -9,7 +9,7 @@
 |---|---|
 | [Требования и их реализация](requirements.md) | Где в коде находятся пункты задания и чем проверяются |
 | [Архитектура](architecture.md) | Ответственность модулей, зависимости и порядок чтения кода |
-| [Сборка](building.md) | Linux, Windows, Conan, FetchContent и параметры CMake |
+| [Сборка](building.md) | Docker, Linux, Windows, Conan, FetchContent и параметры CMake |
 | [Командный интерфейс](cli.md) | Симуляция, экспорт кадров и обработка BMP |
 | [Публичный Engine API](public-api.md) | Пример C++, PIMPL, expected и правила владения |
 | [Модель данных](data-model.md) | POD/Concepts, constexpr-генерация и AoSoA |

@@ -1,0 +1,11 @@
+services:
+  particles:
+    build:
+      context: .
+    user: "${PARTICLES_UID:-1000}:${PARTICLES_GID:-1000}"
+    # Относительные пути CLI относятся к корню проекта, как при обычном запуске.
+    # Программа сама создаёт out/ и выбранный каталог кадров.
+    volumes:
+      - type: bind
+        source: .
+        target: /workspace
